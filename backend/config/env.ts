@@ -18,7 +18,10 @@ const serverEnvSchema = z.object({
     .refine(
       (val) => val.startsWith("redis://") || val.startsWith("rediss://"),
       "REDIS_URL must start with redis:// or rediss://",
-    ),
+    )
+    .optional(),
+  UPSTASH_REDIS_REST_URL: z.string().url().startsWith("https://").optional(),
+  UPSTASH_REDIS_REST_TOKEN: z.string().trim().min(1).optional(),
   REDIS_KEY_PREFIX: z
     .string()
     .min(1)
@@ -57,13 +60,13 @@ function buildRawEnv() {
   const isProd = process.env.NODE_ENV === "production";
   return {
     NODE_ENV: process.env.NODE_ENV,
-    NEXT_PUBLIC_APP_URL:
-      getRuntimeOrigin() ?? (isProd ? "" : "http://localhost:3000"),
+    NEXT_PUBLIC_APP_URL: getAppOrigin(),
     MONGODB_URI:
       process.env.MONGODB_URI ??
       (isProd ? "" : "mongodb://127.0.0.1:27017/prepbix"),
-    REDIS_URL:
-      process.env.REDIS_URL ?? (isProd ? "" : "redis://127.0.0.1:6379"),
+    REDIS_URL: process.env.REDIS_URL || (isProd ? undefined : "redis://127.0.0.1:6379"),
+    UPSTASH_REDIS_REST_URL: process.env.UPSTASH_REDIS_REST_URL || undefined,
+    UPSTASH_REDIS_REST_TOKEN: process.env.UPSTASH_REDIS_REST_TOKEN || undefined,
     REDIS_KEY_PREFIX: process.env.REDIS_KEY_PREFIX ?? "indiabix",
     CACHE_TTL_SECONDS: process.env.CACHE_TTL_SECONDS ?? "600",
     LOG_LEVEL:
@@ -90,8 +93,17 @@ export function getEnv(): ServerEnv {
     throw new Error(`Invalid environment configuration: ${details}`);
   }
 
+  const { UPSTASH_REDIS_REST_URL: url, UPSTASH_REDIS_REST_TOKEN: token } = parsed.data;
+  // A local checkout can keep using TCP while the REST token is being provisioned.
+  if ((token && !url) || (url && !token && parsed.data.NODE_ENV === "production")) {
+    throw new Error("Set UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN together");
+  }
+
   if (parsed.data.NODE_ENV === "production") {
     const { SESSION_SECRET, NEXT_PUBLIC_APP_URL, REDIS_URL } = parsed.data;
+    if (!url && !REDIS_URL) {
+      throw new Error("Configure Upstash REST credentials or REDIS_URL in production");
+    }
     if (
       SESSION_SECRET.trim().length < 32 ||
       /^(replace-with-|dev-only-)/i.test(SESSION_SECRET)
@@ -101,6 +113,7 @@ export function getEnv(): ServerEnv {
       );
     }
     for (const value of [NEXT_PUBLIC_APP_URL, REDIS_URL]) {
+      if (!value) continue;
       const url = new URL(value);
       const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
       if (!local && !["https:", "rediss:"].includes(url.protocol)) {
@@ -126,7 +139,18 @@ export function resetEnvCacheForTests(): void {
   cachedEnv = null;
 }
 
-function getRuntimeOrigin() {
-  const { NEXT_PUBLIC_APP_URL } = process.env;
-  return NEXT_PUBLIC_APP_URL;
+// Resolve the same trusted origin for metadata and state-changing requests.
+export function getAppOrigin(): string {
+  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (configured) return configured;
+
+  // Vercel exposes the production domain even in previews. Keep previews isolated.
+  const host = process.env.VERCEL_ENV === "production"
+    ? process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL
+    : process.env.VERCEL_URL;
+  if (host) return `https://${host}`;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("Set NEXT_PUBLIC_APP_URL or enable Vercel system environment variables");
+  }
+  return "http://localhost:3000";
 }

@@ -1,4 +1,5 @@
 import { APP_NAME } from "@/lib/constants";
+import { getAppOrigin } from "@/config/env";
 import type { Metadata } from "next";
 import { GeistSans as geist } from "geist/font/sans";
 import { Footer } from "@/components/layout/Footer";
@@ -8,7 +9,7 @@ import "lenis/dist/lenis.css";
 import "../../frontend/styles/globals.css";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"),
+  metadataBase: new URL(getAppOrigin()),
   title: { default: APP_NAME, template: `%s | ${APP_NAME}` },
   description:
     "Practice aptitude, reasoning and programming questions, prepare for interviews and take timed online tests.",

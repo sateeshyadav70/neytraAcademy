@@ -20,6 +20,8 @@ function createLogger(): pino.Logger {
         "req.headers.authorization",
         "MONGODB_URI",
         "REDIS_URL",
+        "UPSTASH_REDIS_REST_URL",
+        "UPSTASH_REDIS_REST_TOKEN",
         "SESSION_SECRET",
         "password",
         "secret",

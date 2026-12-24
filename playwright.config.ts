@@ -36,6 +36,8 @@ export default defineConfig({
       MONGODB_URI: "mongodb://127.0.0.1:27017/" + database,
       REDIS_KEY_PREFIX: database,
       REDIS_URL: process.env.TEST_REDIS_URL || "redis://127.0.0.1:6379",
+      UPSTASH_REDIS_REST_URL: "",
+      UPSTASH_REDIS_REST_TOKEN: "",
       SESSION_SECRET: randomBytes(32).toString("hex"),
       NEXT_PUBLIC_APP_URL: baseURL,
       LOG_LEVEL: "error",

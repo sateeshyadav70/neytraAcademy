@@ -4,6 +4,8 @@ import path from "path";
 export default defineConfig({
   test: {
     environment: "node",
+    // Never use the application database for automated cache or limiter tests.
+    env: { UPSTASH_REDIS_REST_URL: "", UPSTASH_REDIS_REST_TOKEN: "" },
     globals: true,
     testTimeout: 20000,
     hookTimeout: 20000,

@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { getAppOrigin } from "@/config/env";
 import { categories, topics } from "@/lib/api/catalog";
 import { sections, articlePath, topicPath } from "@/lib/utilities/routes";
 import { articleService } from "@/modules/article/service";
@@ -25,6 +26,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       return { paths: items.map(articlePath), pages: meta.totalPages };
     }),
   ]);
+  const origin = getAppOrigin();
   return [
     "/",
     "/practice",
@@ -36,6 +38,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...tests,
     ...articles,
   ].map((path) => ({
-    url: new URL(path, process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").href,
+    url: new URL(path, origin).href,
   }));
 }

@@ -57,6 +57,7 @@ Versions below come from [package-lock.json](package-lock.json) and the installe
 | MongoDB / Node driver | 8.0 Compose image · driver 7.9.1 / 6.20.0 | Persistent documents, aggregation and conditional updates | [Compose](docker-compose.yml), via Mongoose |
 | Mongoose | 9.13.6 / 8.24.15 | Schemas, indexes, queries and connection reuse | [Database manager](backend/lib/database/mongoose.ts), [modules](backend/modules) |
 | Redis / ioredis | 7.4-alpine Compose image · client 5.11.1 | Expiring public reads and shared rate counters | [Redis client](backend/lib/redis/client.ts) |
+| @upstash/redis and @upstash/ratelimit | 1.41.1 and 2.2.4 | HTTP cache, health checks and fixed-window limits | [REST client](lib/redis.ts), [rate limiter](backend/lib/security/rate-limit.ts) |
 | Zod | 4.6.7 / 3.25.76 | Validate untrusted input and configuration at runtime | [Environment](backend/config/env.ts), [shared schemas](backend/lib/validation) |
 | Pino | 9.14.0 | Structured logs and field redaction | [Logger](backend/lib/logger/index.ts) |
 | server-only | 0.0.1 | Guard server imports in the catalog adapter | [Catalog](frontend/lib/api/catalog.ts) |
@@ -71,7 +72,7 @@ Versions below come from [package-lock.json](package-lock.json) and the installe
 
 ## Prerequisites
 
-Install Git, Node.js 22.x and npm 10 or later. Use Docker with Compose v2 for the two data services, or supply a MongoDB server and a Redis-compatible TCP endpoint. The Compose versions above are reproducible local choices. The application runs on the host. There is no separate frontend installation.
+Install Git, Node.js 22.x and npm 10 or later. Use Docker with Compose v2 for the two data services, or supply a MongoDB server and either Upstash REST credentials or a Redis-compatible TCP endpoint. The Compose versions above are reproducible local choices. The application runs on the host. There is no separate frontend installation.
 
 ```sh
 git --version
@@ -173,11 +174,13 @@ Check `data.status`, both entries in `data.services` and the catalog. A fresh se
 
 ## Environment
 
-[.env.example](.env.example) supplies the nine application settings below. [env.ts](backend/config/env.ts) parses and caches them on first use. Restart the server after edits. The maintenance scripts load `.env.local` then `.env` with dotenv, preserving variables already set in the shell. Only `NEXT_PUBLIC_APP_URL` is intended for public use. Keep database URLs and the session secret in ignored files or your host's secret store.
+[.env.example](.env.example) supplies the application settings below. [env.ts](backend/config/env.ts) parses and caches them on first use. Restart the server after edits. The maintenance scripts load `.env.local` then `.env` with dotenv, preserving variables already set in the shell. Only `NEXT_PUBLIC_APP_URL` is intended for public use. Keep database URLs, tokens and the session secret in ignored files or your host's secret store.
 
 ```dotenv
 NEXT_PUBLIC_APP_URL=http://localhost:3000
 MONGODB_URI=mongodb://127.0.0.1:27017/prepbix
+UPSTASH_REDIS_REST_URL=
+UPSTASH_REDIS_REST_TOKEN=
 REDIS_URL=redis://127.0.0.1:6379
 REDIS_KEY_PREFIX=indiabix
 CACHE_TTL_SECONDS=600
@@ -189,9 +192,11 @@ RATE_LIMIT_MAX_REQUESTS=120
 
 | Variable | Required | Example | Description |
 | --- | --- | --- | --- |
-| `NEXT_PUBLIC_APP_URL` | Production | `http://localhost:3000` | Canonical origin, metadata, sitemap and browser write checks. Use the exact HTTPS origin outside loopback in production, with no path, query or fragment. |
+| `NEXT_PUBLIC_APP_URL` | Outside Vercel in production | `http://localhost:3000` | Optional Vercel override for the canonical origin, metadata, sitemap and browser write checks. Use an exact HTTPS origin outside loopback, with no path, query or fragment. |
 | `MONGODB_URI` | Production | `mongodb://127.0.0.1:27017/prepbix` | Include the database name. Accepts `mongodb://` or `mongodb+srv://`. |
-| `REDIS_URL` | Production | `redis://127.0.0.1:6379` | Redis protocol URL. Hosted production requires `rediss://`. Runtime fallback still needs valid configuration. |
+| `UPSTASH_REDIS_REST_URL` | With Upstash REST | `https://<endpoint>.upstash.io` | Server-side HTTPS endpoint. Set both REST variables in `.env` to take precedence over TCP. |
+| `UPSTASH_REDIS_REST_TOKEN` | With Upstash REST | From Upstash | Server-only read/write REST token for the same database. Never expose it to the browser. |
+| `REDIS_URL` | Production without REST | `redis://127.0.0.1:6379` | Redis protocol URL. Hosted production requires `rediss://`. Runtime fallback still needs valid configuration. |
 | `REDIS_KEY_PREFIX` | Default provided | `indiabix` | Use a distinct prefix per environment, 1–32 letters, digits, underscores or hyphens. |
 | `CACHE_TTL_SECONDS` | Default provided | `600` | Integer 10–86400. Fallback for cache writes without an explicit TTL. Resource services pass their own TTLs. |
 | `LOG_LEVEL` | Default provided | `info` | `trace`, `debug`, `info`, `warn`, `error`, `fatal` or `silent`. Tests default to silent. |
@@ -250,9 +255,10 @@ Automatic indexing is disabled in production. Run `npm run db:indexes` to create
 
 - **Compose** — `docker compose up -d redis` starts Redis 7.4 with append-only persistence, a 256 MB memory limit and `volatile-lru` eviction. Verify with `docker compose exec redis redis-cli ping`.
 - **Native** — On Linux or macOS with Redis installed, start the service or run `redis-server --bind 127.0.0.1 --port 6379`. In another terminal run `redis-cli -h 127.0.0.1 -p 6379 ping`. Use Compose on Windows.
-- **Managed** — Choose a TCP service near the app, such as [Upstash with a Redis client](https://upstash.com/docs/redis/howto/connect-client). Copy the TLS URI into `REDIS_URL` using the form `rediss://<user>:<encoded-password>@<host>:<port>`. An HTTP REST endpoint cannot serve ioredis. Check support for `PING`, `GET`, `SET EX`, `DEL`, `INCR`, `TTL` and `MULTI/EXEC` with `EXPIRE NX`. Use a distinct prefix per database and protect non-expiring namespace counters from eviction.
+- **Upstash REST** — Save the [Upstash database](https://upstash.com/docs/redis/overall/getstarted) REST URL and token together in the ignored `.env` file. Leave the same keys out of `.env.local` because it loads first. Restart Next.js and check `data.services.redis.status` at `/api/v1/health`. The [SDK client](lib/redis.ts) uses a 1.5-second request timeout without retries. Cache reads, seed invalidation, health checks and rate limits use this client. The automated test suites clear both REST settings.
+- **Managed TCP** — Choose a TCP service near the app, such as [Upstash with a Redis client](https://upstash.com/docs/redis/howto/connect-client). Copy the TLS URI into `REDIS_URL` using the form `rediss://<user>:<encoded-password>@<host>:<port>`. An HTTP REST endpoint cannot serve ioredis. Check support for `PING`, `GET`, `SET EX`, `DEL`, `INCR`, `TTL` and `MULTI/EXEC` with `EXPIRE NX`. Use a distinct prefix per database and protect non-expiring namespace counters from eviction.
 
-The [client](backend/lib/redis/client.ts) shares a lazy connection and pending connection promise per process. Connect timeout is 1500 ms, command timeout is 1000 ms, offline queuing is off and retries are bounded. A failure starts a five-second cooldown. Health can bypass it to ping Redis.
+The [TCP client](backend/lib/redis/client.ts) shares a lazy connection and pending connection promise per process. Connect timeout is 1500 ms, command timeout is 1000 ms, offline queuing is off and retries are bounded. A failure starts a five-second cooldown. Health can bypass it to ping Redis.
 
 ### Cache reads and invalidation
 
@@ -285,11 +291,11 @@ The full key is `{prefix}:v{version}:{suffix}`. The version comes from `{prefix}
 | Search | `search:v2:{type}:{hash}:{page}:{limit}` | 300 | Seed → `search` |
 | Discussion trees | `discussions:{questionId}:{page}:{limit}` | 60 | Comment, reply or seed touching that thread → `discussions:{questionId}` |
 
-Search hashes the trimmed, lowercased query with collapsed whitespace using SHA-256. Rate counters use `{prefix}:rl:{bucket}:{ip}` with a separate expiry. The first invalidation advances a missing counter through 1 to 2. Subsequent invalidations use one `INCR` per namespace. Old data expires naturally. There is no key scan or database flush. A failed invalidation can leave stale reads until expiry. Direct MongoDB edits do not trigger these hooks.
+Search hashes the trimmed, lowercased query with collapsed whitespace using SHA-256. Rate counters use `{prefix}:rl:{bucket}:{ip}` on TCP. The Upstash limiter appends a fixed-window number. The first invalidation advances a missing counter through 1 to 2. Subsequent invalidations use one `INCR` per namespace. Old data expires naturally. There is no key scan or database flush. A failed invalidation can leave stale reads until expiry. Direct MongoDB edits do not trigger these hooks.
 
 ### Verify the cache locally
 
-1. Set `LOG_LEVEL=debug` and a fresh `REDIS_KEY_PREFIX` in `.env.local`, restart the app and confirm Redis is `up` in health. Use `neytra_demo` for these examples.
+1. For this local TCP example, leave both Upstash REST settings unset. Set `LOG_LEVEL=debug` and a fresh `REDIS_KEY_PREFIX` in `.env.local`, restart the app and confirm Redis is `up` in health. Use `neytra_demo` for these examples.
 2. Request the same URL twice before opening the directory in a browser. Look for `cache_miss`, `cache_set` and then `cache_hit` in server logs. In PowerShell use `curl.exe`.
 3. On a disposable development database, rerun the seed. Check the counter and repeat the request. With a fresh prefix you should see a new version and a miss. Alternatively, open **Discuss**, post a reply and check the `cache_invalidate` log for that question only.
 
@@ -495,6 +501,7 @@ indiabix-clone/
 │   │   ├── constants/                Enums, branding, cache and pagination
 │   │   └── utilities/                Route and time formatting
 │   └── types/api.ts                  Shared response contracts
+├── lib/redis.ts                      Shared Upstash REST client
 ├── public/                           Local SVG assets
 ├── tests/
 │   ├── unit/
@@ -933,7 +940,7 @@ When a learner posts a reply, [the discussion service](backend/modules/discussio
 - [Origin checks](backend/lib/security/origin.ts) reject cross-site writes and incompatible Origin headers. Development also accepts the request origin. Clients without Origin or Fetch Metadata headers can use the API. [Next.js headers](next.config.ts) restrict framing, objects, form targets, device permissions and MIME sniffing.
 - [Validation](backend/lib/validation/index.ts) constrains IDs and pagination. Controllers parse allowed inputs and repositories construct filters. Discussion text renders as text. The [body reader](backend/lib/validation/body.ts) bounds JSON before parsing.
 - Public question and active attempt mappers omit grading data. Scores use saved answers and server snapshots. The practice explanation API is public, so these mock tests are unsuitable for proctored examinations.
-- [Rate limits](backend/lib/security/rate-limit.ts) use Redis transactions per route bucket and client IP. A Redis failure switches to a process-local map capped at 5000 buckets. Configure the proxy to overwrite forwarded IP headers. The health handler has no controller rate limit.
+- [Rate limits](backend/lib/security/rate-limit.ts) apply per route bucket and client IP. Upstash uses `Ratelimit.fixedWindow` with clock-aligned resets. TCP uses a Redis transaction with expiry from the first request. A Redis failure switches to a process-local map capped at 5000 buckets. Configure the proxy to overwrite forwarded IP headers. The health handler has no controller rate limit.
 
 | Controller operations | Requests per IP per 60 seconds by default |
 | --- | ---: |
@@ -996,16 +1003,17 @@ With installed Chrome, skip the Chromium download and set `$env:PLAYWRIGHT_CHANN
 
 ## Verification
 
-Local documentation review on 24 December 2026 used the original installed dependencies listed above. These results are specific to that installation. A clean lockfile build still needs verification.
+The 24 December 2026 checks included a separate clean install from the lockfile. The production build used a simulated Vercel production domain and test credentials. Integration checks used an isolated local MongoDB database.
 
 | Check | Observed result |
 | --- | --- |
 | `npm run seed:validate` | Passed, zero validation errors and the six counts shown in the seed table |
-| `npm run test` | 18 passed across three files |
+| `npm run test` | 23 passed across four files, including Vercel origin handling and REST SDK tests with a simulated HTTP endpoint |
 | `npm run test:integration` | 7 passed, including repeat seeding in an isolated MongoDB database. 1 live Redis test skipped because `TEST_REDIS_URL` was unset. |
-| `npm run typecheck` | Failed on an unresolved `geist/font/sans` import and access to `value` on the inferred element type in [smoke.spec.ts](tests/e2e/smoke.spec.ts) |
-| `npm run lint` | Could not load `eslint-config-next/core-web-vitals` with the older installed configuration |
-| Clean install, production build, browser suite and hosted deployment | Unverified. Rerun the checks with locked dependencies before release. |
+| `npm run typecheck` | Passed locally and with locked dependencies |
+| `npm run lint` | The clean install reported five `react-hooks/set-state-in-effect` errors in the frontend and one default-export warning in the ESLint configuration. |
+| `npm ci --offline` and `npm run build` | Passed in a clean copy with Next.js 16.5.3 |
+| Browser suite and hosted deployment | Unverified for this revision |
 
 For a manual check, repeat the [walkthrough](#project-overview), load a code question and a table chart, inspect private responses for `no-store` and verify the [Redis hit and invalidation sequence](#verify-the-cache-locally). A browser clock simulation tests the client trigger. The integration suite separately forces server-side expiry.
 
@@ -1017,7 +1025,7 @@ The deployment target in [the repository runbook](docs/DEPLOYMENT.md) is one Ver
 
 1. Check the repository state. Confirm the intended branch, owner and visibility. Verify that the project files are tracked and `.env.local` is ignored. Review any untracked application files before submission.
 2. In a clean checkout install the lockfile, configure the target origin and service settings, run lint, type checking and the test suites against test services, then build. A local production rehearsal needs a real generated secret even on localhost.
-3. Review the complete change before publishing the approved branch. Include `backend`, `frontend`, `src`, `public`, `tests`, `docs`, both package manifests, configuration files, Compose, `.gitignore`, `.env.example` and this README. Exclude local environment files, generated output and test traces.
+3. Review the complete change before publishing the approved branch. Include `backend`, `frontend`, `lib`, `src`, `public`, `tests`, `docs`, both package manifests, configuration files, Compose, `.gitignore`, `.env.example` and this README. Exclude local environment files, generated output and test traces.
 
 ```sh
 git status --short
@@ -1044,7 +1052,7 @@ Use `npm run start` for the local production rehearsal after Playwright exits. S
 
 1. Provision [Atlas](#atlas) and [managed Redis](#connect-a-service) near the function region. Verify database access from both the release runner and hosting environment. Allocate separate preview and production data, prefixes and secrets.
 2. Import the reviewed GitHub repository using [Vercel's Next.js preset](https://vercel.com/docs/frameworks/full-stack/nextjs). Use the repository root, [Node.js 22.x](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions), `npm ci`, `npm run build` and the framework's default output. Mongoose, ioredis and Pino are server external packages. The handlers require Node.js.
-3. Set the [application variables](#environment) in the correct [Vercel environment scopes](https://vercel.com/docs/environment-variables) before building. Choose a stable preview hostname. The configured HTTPS origin must match the browser's Origin for writes. Rebuild after changing the public URL.
+3. In **Settings → Environment Variables**, select **Production** and import the private `.env.vercel` file if available. Keep it out of Git. For Upstash use its [standard REST token](https://upstash.com/docs/redis/features/restapi) for cache writes and rate limits. Keep [Vercel system variables](https://vercel.com/docs/environment-variables/system-environment-variables) enabled. The app uses `VERCEL_PROJECT_PRODUCTION_URL` for production and `VERCEL_URL` for previews. Set `NEXT_PUBLIC_APP_URL` only to override the origin. Redirect alternate hosts to the chosen domain and redeploy after changes.
 4. Back up existing data. In one trusted release job with development dependencies available, inject the intended database, Redis, origin, prefix and secret. Set `NODE_ENV=production` for the scripts after installing dependencies. Run the following once per target, separately from the app build.
 
 ```sh
@@ -1085,7 +1093,7 @@ npm run seed:verify
 | Missing Geist or ESLint cannot import the Next.js preset | Compare `npm ls next react mongoose zod geist eslint-config-next` with the lockfile. Run `npm ci` in a clean checkout and retry. |
 | Invalid environment or rejected writes | Compare variable names with `.env.example`. Replace placeholders, check URL schemes and match the browser origin. Shell variables can override local files. Restart or rebuild. |
 | MongoDB selection timeout or health 503 | Check the service, explicit database name, URI encoding, credentials and Atlas access list. Run the ping in [MongoDB configuration](#mongodb-configuration). |
-| Redis down or cache hits missing | Check `PING`, the TCP URL, TLS, prefix and `LOG_LEVEL=debug`. Check health again after the cooldown. A REST token alone cannot configure ioredis. |
+| Redis down or cache hits missing | Check `PING`, the REST credential pair or TCP URL, TLS, prefix and `LOG_LEVEL=debug`. Check for empty overrides in `.env.local`. |
 | Seed fails or reports duplicate keys | Start with `npm run seed:validate`. Check permissions, existing duplicate natural keys and index conflicts. Back up before correcting existing data. Rerun the seed and verification. |
 | Empty directory or old content | Confirm the app and scripts point at the same database. Compare `npm run seed:verify` with the expected counts. Check cache namespace versions or switch to a fresh development prefix. |
 | Port in use | Stop the conflicting local service or run `npm run dev -- --port 3001` and adjust `NEXT_PUBLIC_APP_URL`. Integration tests still use MongoDB on 27017. Set `E2E_PORT` for a Playwright conflict. |

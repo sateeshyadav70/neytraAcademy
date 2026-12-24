@@ -1,3 +1,5 @@
+import { Ratelimit } from "@upstash/ratelimit";
+import { getUpstashRedis } from "../../../lib/redis";
 import { getEnv } from "@/config/env";
 import { RateLimitError } from "@/lib/errors";
 import { getRedisClient } from "@/lib/redis/client";
@@ -10,6 +12,7 @@ interface MemoryBucket {
 
 const memoryBuckets = new Map<string, MemoryBucket>();
 const MAX_MEMORY_BUCKETS = 5000;
+const limiters = new Map<string, Ratelimit>();
 
 function checkMemoryRateLimit(
   key: string,
@@ -56,6 +59,32 @@ export async function enforceRateLimit(
   const key = `${env.REDIS_KEY_PREFIX}:rl:${bucket}:${ip}`;
 
   try {
+    const redis = getUpstashRedis();
+    if (redis) {
+      // Share a limiter per policy. The identifier isolates each route and IP.
+      const policy = `${env.REDIS_KEY_PREFIX}:${maxRequests}:${windowSeconds}`;
+      let limiter = limiters.get(policy);
+      if (!limiter) {
+        limiter = new Ratelimit({
+          redis,
+          prefix: `${env.REDIS_KEY_PREFIX}:rl`,
+          limiter: Ratelimit.fixedWindow(maxRequests, `${windowSeconds} s`),
+          ephemeralCache: false,
+          // Let the Redis request timeout reject into the local fallback below.
+          timeout: 0,
+        });
+        limiters.set(policy, limiter);
+      }
+      const { success, reset } = await limiter.limit(`${bucket}:${ip}`);
+      if (!success) {
+        throw new RateLimitError(
+          "Too many requests. Please slow down and try again.",
+          Math.max(1, Math.ceil((reset - Date.now()) / 1000)),
+        );
+      }
+      return;
+    }
+
     const client = await getRedisClient();
     if (client) {
       const results = await client

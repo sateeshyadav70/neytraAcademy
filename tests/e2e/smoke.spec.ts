@@ -49,7 +49,7 @@ test("directory, exercise, check, explanation, saved question and discussion", a
   const correct = await question
     .locator("input")
     .evaluateAll(
-      (inputs, key) => inputs.findIndex((input) => input.value === key),
+      (inputs, key) => inputs.findIndex((input) => input instanceof HTMLInputElement && input.value === key),
       correctOptionId,
     );
   expect(correct).toBeGreaterThanOrEqual(0);

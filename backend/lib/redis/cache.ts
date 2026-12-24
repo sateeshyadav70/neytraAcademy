@@ -1,3 +1,5 @@
+import { Redis } from "@upstash/redis";
+import { getUpstashRedis } from "../../../lib/redis";
 import { getEnv } from "@/config/env";
 import { logger } from "@/lib/logger";
 import { getRedisClient } from "@/lib/redis/client";
@@ -18,12 +20,12 @@ export interface CacheServiceOptions {
 export class CacheService {
   private readonly keyPrefixOverride?: string;
   private readonly defaultTtlOverride?: number;
-  private readonly clientProvider: () => Promise<RedisClientLike | null>;
+  private readonly clientProvider: () => Promise<RedisClientLike | Redis | null>;
 
   constructor(options?: CacheServiceOptions) {
     this.keyPrefixOverride = options?.keyPrefix;
     this.defaultTtlOverride = options?.defaultTtlSeconds;
-    this.clientProvider = options?.clientProvider ?? (() => getRedisClient());
+    this.clientProvider = options?.clientProvider ?? (async () => getUpstashRedis() ?? getRedisClient());
   }
 
   private getKeyPrefix(): string {
@@ -43,7 +45,7 @@ export class CacheService {
       const client = await this.clientProvider();
       if (!client) return 1;
       const raw = await client.get(this.namespaceVersionKey(namespace));
-      const parsed = raw ? Number.parseInt(raw, 10) : 1;
+      const parsed = Number(raw);
       return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
     } catch (err) {
       logger.warn(
@@ -69,7 +71,8 @@ export class CacheService {
         return null;
       }
       logger.debug({ event: "cache_hit", key }, "Redis cache hit");
-      return JSON.parse(raw) as T;
+      // Upstash decodes JSON automatically. The TCP client returns raw strings.
+      return client instanceof Redis ? (raw as T) : (JSON.parse(raw as string) as T);
     } catch (err) {
       logger.warn(
         { event: "cache_error", op: "get", key, err: err instanceof Error ? err.message : String(err) },
@@ -84,8 +87,11 @@ export class CacheService {
     try {
       const client = await this.clientProvider();
       if (!client) return false;
-      const serialized = JSON.stringify(value);
-      await client.set(key, serialized, "EX", ttl);
+      if (client instanceof Redis) {
+        await client.set(key, value, { ex: ttl });
+      } else {
+        await client.set(key, JSON.stringify(value), "EX", ttl);
+      }
       logger.debug({ event: "cache_set", key, ttl }, "Redis cache populated");
       return true;
     } catch (err) {

@@ -26,7 +26,7 @@ describe("Unit: Core Validation, Security & Business Logic", () => {
     const env = getEnv();
     expect(env.REDIS_KEY_PREFIX).toBeTruthy();
     expect(env.MONGODB_URI.startsWith("mongodb")).toBe(true);
-    expect(env.REDIS_URL.startsWith("redis")).toBe(true);
+    expect(env.REDIS_URL).toMatch(/^rediss?:\/\//);
   });
 
   it("validates ObjectIds strictly and rejects injection strings", () => {

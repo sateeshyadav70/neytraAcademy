@@ -20,6 +20,37 @@ function production() {
   resetEnvCacheForTests();
 }
 describe("production boundaries", () => {
+  it("uses the Vercel production domain for browser writes and the deployment URL in previews", () => {
+    production();
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", undefined);
+    vi.stubEnv("VERCEL_ENV", "production");
+    vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "academy.example.test");
+    vi.stubEnv("VERCEL_URL", "preview.example.test");
+    const post = (origin: string) => verifySameOrigin(
+      new Request("https://academy.example.test/api/v1/tests/demo/start", {
+        method: "POST", headers: { origin },
+      }),
+    );
+    expect(getEnv().NEXT_PUBLIC_APP_URL).toBe("https://academy.example.test");
+    expect(() => post("https://academy.example.test")).not.toThrow();
+    expect(() => post("https://preview.example.test")).toThrow();
+    resetEnvCacheForTests();
+    vi.stubEnv("VERCEL_ENV", "preview");
+    expect(getEnv().NEXT_PUBLIC_APP_URL).toBe("https://preview.example.test");
+  });
+
+  it("prefers an explicit origin and refuses a missing production hostname", () => {
+    production();
+    vi.stubEnv("VERCEL_ENV", "production");
+    vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "other.example.test");
+    expect(getEnv().NEXT_PUBLIC_APP_URL).toBe("https://example.test");
+    resetEnvCacheForTests();
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", undefined);
+    vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", undefined);
+    vi.stubEnv("VERCEL_URL", undefined);
+    expect(getEnv).toThrow(/NEXT_PUBLIC_APP_URL/);
+  });
+
   it("rejects placeholder secrets, plaintext hosted Redis and HTTP origins", () => {
     production();
     vi.stubEnv("SESSION_SECRET", "replace-with-" + "b".repeat(40));

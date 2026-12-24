@@ -1,6 +1,7 @@
 import Redis from "ioredis";
 import { getEnv } from "@/config/env";
 import { logger } from "@/lib/logger";
+import { getUpstashRedis } from "../../../lib/redis";
 
 interface RedisHolder {
   client: Redis | null;
@@ -75,6 +76,7 @@ export async function getRedisClient(options?: { bypassCooldown?: boolean }): Pr
   }
 
   const url = getEnv().REDIS_URL;
+  if (!url) return null;
 
   holder.connecting = (async () => {
     try {
@@ -134,7 +136,7 @@ export interface RedisHealthStatus {
 export async function checkRedisHealth(): Promise<RedisHealthStatus> {
   const start = Date.now();
   try {
-    const client = await getRedisClient({ bypassCooldown: true });
+    const client = getUpstashRedis() ?? await getRedisClient({ bypassCooldown: true });
     if (!client) {
       return {
         status: "down",

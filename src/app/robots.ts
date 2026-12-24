@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { getAppOrigin } from "@/config/env";
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
@@ -6,7 +7,6 @@ export default function robots(): MetadataRoute.Robots {
       allow: "/",
       disallow: ["/attempt/", "/result/", "/attempts/", "/bookmarks", "/api/"],
     },
-    sitemap: new URL("/sitemap.xml", process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000")
-      .href,
+    sitemap: new URL("/sitemap.xml", getAppOrigin()).href,
   };
 }
