@@ -104,6 +104,38 @@ test("directory, exercise, check, explanation, saved question and discussion", a
   await expect(page.getByText(/No bookmarks/)).toBeVisible();
 });
 
+test("navbar practice links open the matching category with topics", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  const cases = [
+    ["Aptitude", "Arithmetic Aptitude"],
+    ["Reasoning", "Logical Reasoning"],
+    ["Verbal Ability", "Verbal Ability"],
+    ["General Knowledge", "General Knowledge"],
+    ["Programming", "Programming"],
+  ] as const;
+  for (const [link, heading] of cases) {
+    await nav.getByRole("link", { name: link, exact: true }).click();
+    await expect(page.locator("main h1")).toHaveText(heading);
+    await expect(page.locator("main .row-link").filter({ hasText: /\d+ questions/ }).first()).toBeVisible();
+  }
+
+  await page.setViewportSize({ width: 375, height: 800 });
+  for (const [menu, category] of [
+    ["Aptitude", "Data Interpretation"],
+    ["Reasoning", "Verbal Reasoning"],
+    ["Reasoning", "Non-Verbal Reasoning"],
+    ["Programming", "Computer Science"],
+    ["Programming", "Engineering"],
+  ] as const) {
+    await page.getByLabel("Toggle navigation menu").click();
+    await nav.getByRole("button", { name: menu + " menu" }).click();
+    await nav.getByRole("link", { name: category, exact: true }).click();
+    await expect(page.locator("main h1")).toHaveText(category);
+  }
+});
+
 test("mobile navigation, articles, keyboard suggestions, paginated search", async ({
   page,
 }) => {
