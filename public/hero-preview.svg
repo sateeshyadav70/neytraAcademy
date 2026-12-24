@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" fill="none" role="img" aria-label="NeyTraAcademy aptitude and engineering preparation overview">
+  <rect width="640" height="420" rx="20" fill="#F0FDFA"/>
+  <rect x="24" y="24" width="592" height="372" rx="16" fill="#FFFFFF" stroke="#CCFBF1" stroke-width="2"/>
+  <rect x="48" y="52" width="220" height="14" rx="7" fill="#0F766E"/>
+  <rect x="48" y="78" width="160" height="10" rx="5" fill="#94A3B8" opacity="0.5"/>
+  <rect x="468" y="48" width="124" height="34" rx="17" fill="#CCFBF1"/>
+  <circle cx="490" cy="65" r="6" fill="#0F766E"/>
+  <rect x="504" y="60" width="70" height="10" rx="5" fill="#0F766E" opacity="0.7"/>
+  <!-- Question card preview -->
+  <rect x="48" y="114" width="356" height="248" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.5"/>
+  <rect x="68" y="136" width="96" height="20" rx="10" fill="#E0F2FE"/>
+  <rect x="82" y="143" width="68" height="6" rx="3" fill="#0369A1"/>
+  <rect x="68" y="170" width="310" height="11" rx="5.5" fill="#1E293B"/>
+  <rect x="68" y="189" width="248" height="11" rx="5.5" fill="#334155" opacity="0.75"/>
+  <rect x="68" y="218" width="316" height="34" rx="8" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <circle cx="88" cy="235" r="8" fill="#E2E8F0"/>
+  <rect x="106" y="231" width="140" height="8" rx="4" fill="#64748B"/>
+  <rect x="68" y="262" width="316" height="34" rx="8" fill="#ECFDF5" stroke="#059669" stroke-width="1.5"/>
+  <circle cx="88" cy="279" r="8" fill="#059669"/>
+  <path d="M84.5 279L87 281.5L92 276.5" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="106" y="275" width="176" height="8" rx="4" fill="#065F46"/>
+  <rect x="68" y="306" width="316" height="34" rx="8" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <circle cx="88" cy="323" r="8" fill="#E2E8F0"/>
+  <rect x="106" y="319" width="120" height="8" rx="4" fill="#64748B"/>
+  <!-- Side metrics -->
+  <rect x="424" y="114" width="168" height="74" rx="12" fill="#0F172A"/>
+  <rect x="444" y="132" width="76" height="8" rx="4" fill="#5EEAD4"/>
+  <text x="444" y="170" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="28" font-weight="700">570+</text>
+  <rect x="424" y="202" width="168" height="74" rx="12" fill="#F0FDFA" stroke="#99F6E4"/>
+  <rect x="444" y="220" width="84" height="8" rx="4" fill="#0F766E"/>
+  <text x="444" y="258" fill="#0F172A" font-family="system-ui, sans-serif" font-size="28" font-weight="700">55</text>
+  <text x="488" y="256" fill="#475569" font-family="system-ui, sans-serif" font-size="13" font-weight="600">Topics</text>
+  <rect x="424" y="290" width="168" height="72" rx="12" fill="#FFFBEB" stroke="#FDE68A"/>
+  <rect x="444" y="308" width="90" height="8" rx="4" fill="#B45309"/>
+  <text x="444" y="346" fill="#0F172A" font-family="system-ui, sans-serif" font-size="26" font-weight="700">22</text>
+  <text x="484" y="344" fill="#78350F" font-family="system-ui, sans-serif" font-size="13" font-weight="600">Mock Tests</text>
+</svg>

@@ -1,0 +1,53 @@
+{
+  "name": "indiabix-clone",
+  "version": "1.0.0",
+  "private": true,
+  "description": "NeyTraAcademy — Original IndiaBIX-inspired aptitude, reasoning, programming, and placement preparation platform built with Next.js App Router, MongoDB, Mongoose, and Redis.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration",
+    "test:all": "vitest run",
+    "test:e2e": "playwright test",
+    "seed": "tsx backend/scripts/seed/index.ts",
+    "seed:validate": "tsx backend/scripts/seed/validate.ts",
+    "seed:verify": "tsx backend/scripts/seed/verify.ts",
+    "db:indexes": "tsx backend/scripts/db-indexes.ts"
+  },
+  "dependencies": {
+    "geist": "1.10.0",
+    "ioredis": "^5.6.1",
+    "lenis": "^1.3.3",
+    "lucide-react": "^0.511.0",
+    "mongoose": "9.13.6",
+    "motion": "^12.10.5",
+    "next": "16.5.3",
+    "pino": "^9.6.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "^0.0.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0",
+    "@tailwindcss/postcss": "^4.1.4",
+    "@types/node": "^22.15.3",
+    "@types/react": "19.1.2",
+    "@types/react-dom": "19.1.2",
+    "dotenv": "^16.5.0",
+    "eslint": "^9.25.1",
+    "eslint-config-next": "16.5.3",
+    "tailwindcss": "^4.1.4",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.2"
+  },
+  "engines": {
+    "node": "22.x",
+    "npm": ">=10.0.0"
+  }
+}
