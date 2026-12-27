@@ -6,6 +6,7 @@ import { Bookmark, Menu, X, House, ChevronDown, Clock3 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { SearchBox } from "@/components/search/SearchBox";
+import { ThemeToggle } from "@/components/layout/ThemeToggle";
 
 const links: [string, string, [string, string][]?][] = [
   ["Home", "/"],
@@ -62,9 +63,15 @@ export function Navbar() {
   const [drop, setDrop] = useState("");
   const root = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   function close() {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
     setDrop("");
     setMenu(false);
+  }
+  function openDrop(name: string) {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    setDrop(name);
   }
   useEffect(() => {
     close();
@@ -79,7 +86,7 @@ export function Navbar() {
     <header
       ref={root}
       onClick={(e) => {
-        if ((e.target as HTMLElement).closest("a")) close();
+        if ((e.target as HTMLElement).closest("a") && !e.defaultPrevented) close();
       }}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
@@ -115,6 +122,7 @@ export function Navbar() {
             {BRAND_PARTS[0]}<b>{BRAND_PARTS[1]}</b>
           </span>
         </Link>
+        <ThemeToggle />
         {!exam && (
           <>
             <SearchBox global key={path} />
@@ -163,8 +171,26 @@ export function Navbar() {
                 onBlur={(e) => {
                   if (!e.currentTarget.contains(e.relatedTarget)) setDrop("");
                 }}
+                onPointerEnter={() => children && openDrop(name)}
+                onPointerLeave={() => {
+                  if (children) {
+                    closeTimer.current = setTimeout(() => setDrop(""), 140);
+                  }
+                }}
+                onFocusCapture={() => children && openDrop(name)}
+                onClick={(e) => {
+                  if (!children || (e.target as HTMLElement).closest(".popup")) return;
+                  if ((e.target as HTMLElement).closest("a")) e.preventDefault();
+                  openDrop(name);
+                }}
               >
-                <Link href={url} aria-current={path === url ? "page" : undefined}>
+                <Link
+                  href={url}
+                  data-dropdown-trigger={children ? "true" : undefined}
+                  aria-current={path === url ? "page" : undefined}
+                  aria-haspopup={children ? "true" : undefined}
+                  aria-expanded={children ? drop === name : undefined}
+                >
                   {url === "/" && <House size={17} />}
                   {name}
                 </Link>
@@ -174,18 +200,22 @@ export function Navbar() {
                       id={"toggle-" + name.replaceAll(" ", "-")}
                       aria-label={name + " menu"}
                       aria-expanded={drop === name}
-                      onClick={() => setDrop(drop === name ? "" : name)}
+                      onClick={() => openDrop(name)}
                     >
                       <ChevronDown size={15} />
                     </button>
                     <AnimatePresence>
                       {drop === name && (
                         <motion.div
-                          initial={{ opacity: 0, y: -5 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0 }}
+                          initial={{ opacity: 0, y: -8, scale: 0.98 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: -5, scale: 0.98 }}
+                          transition={{ duration: 0.18, ease: "easeOut" }}
                           className="popup"
                         >
+                          {!children.some(([, href]) => href === url) && (
+                            <Link href={url}>All {name}</Link>
+                          )}
                           {children.map(([label, href]) => (
                             <Link key={href} href={href}>
                               {label}

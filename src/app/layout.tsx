@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={geist.className}>
+    <html lang="en" className={geist.className} data-theme="dark">
       <body id="top">
         <a href="#main" className="skip">
           Skip to content
