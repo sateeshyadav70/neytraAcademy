@@ -10,6 +10,7 @@ import { QuestionPalette } from "@/components/test/QuestionPalette";
 import { Countdown } from "@/components/test/Countdown";
 import { Prompt, Choices } from "@/components/question/Question";
 import type { ActiveAttemptDTO } from "@/modules/attempt/types";
+import { PageSkeleton } from "@/components/ui/LoadingSkeleton";
 
 type Session = { attempt: ActiveAttemptDTO; deadline: number };
 type Navigation = { current: number; visited: number[]; marked: number[] };
@@ -74,9 +75,7 @@ export function TestEngine({ attemptId }: { attemptId: string }) {
   return session ? (
     <Exam {...session} />
   ) : (
-    <p role="status" className="py-8">
-      Restoring your test…
-    </p>
+    <PageSkeleton variant="exam" />
   );
 }
 
@@ -91,6 +90,8 @@ function Exam({ attempt, deadline }: Session) {
   const [message, setMessage] = useState("");
   const lock = useRef(false),
     timedOut = useRef(false);
+  const nextLock = useRef(false);
+  const [nextBusy, setNextBusy] = useState(false);
   const confirm = useRef<HTMLDialogElement>(null);
   const prompt = useRef<HTMLHeadingElement>(null);
   const questions = attempt.questions;
@@ -219,12 +220,20 @@ function Exam({ attempt, deadline }: Session) {
             </button>
             <button
               className="btn primary"
-              disabled={disabled || current === questions.length - 1}
+              disabled={disabled || nextBusy || current === questions.length - 1}
               onClick={async () => {
-                if (await flush()) go(current + 1);
+                if (nextLock.current) return;
+                nextLock.current = true;
+                setNextBusy(true);
+                try {
+                  if (await flush()) go(current + 1);
+                } finally {
+                  nextLock.current = false;
+                  setNextBusy(false);
+                }
               }}
             >
-              Save and Next
+              {nextBusy ? "Saving…" : "Save and Next"}
             </button>
           </div>
         </section>

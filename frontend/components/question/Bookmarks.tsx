@@ -1,10 +1,11 @@
 "use client";
 import { useBookmarks } from "@/hooks/useBookmarks";
 import { Empty } from "@/components/ui/Navigation";
+import { BookmarkSkeleton } from "@/components/ui/LoadingSkeleton";
 import Link from "next/link";
 export function Bookmarks() {
   const { bookmarks, loaded, removeBookmark, error } = useBookmarks();
-  if (!loaded) return <Empty>Loading bookmarks…</Empty>;
+  if (!loaded) return <BookmarkSkeleton />;
   return (
     <div className="stack">
       {error && <p role="alert">{error}</p>}

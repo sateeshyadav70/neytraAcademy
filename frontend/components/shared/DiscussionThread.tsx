@@ -2,6 +2,7 @@
 import { useRef, useState, useEffect, type FormEvent } from "react";
 import type { DiscussionDTO } from "@/modules/discussion/types";
 import { request, send, failure } from "@/lib/api/client";
+import { CommentsSkeleton } from "@/components/ui/LoadingSkeleton";
 
 function Comments({
   items,
@@ -39,6 +40,7 @@ export default function DiscussionThread({ questionId }: { questionId: string })
     [notice, setNotice] = useState("");
   const [parent, setParent] = useState<DiscussionDTO>();
   const message = useRef<HTMLTextAreaElement>(null);
+  const postingLock = useRef(false);
   const path = "questions/" + questionId + "/discussions";
   useEffect(() => {
     const controller = new AbortController();
@@ -64,6 +66,7 @@ export default function DiscussionThread({ questionId }: { questionId: string })
   }, [page, path, revision]);
   async function post(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (postingLock.current) return;
     const form = new FormData(e.currentTarget);
     const displayName = String(form.get("displayName")).trim(),
       text = String(form.get("message")).trim();
@@ -72,6 +75,7 @@ export default function DiscussionThread({ questionId }: { questionId: string })
       setError("Enter at least two characters for your name and three for the message.");
       return;
     }
+    postingLock.current = true;
     setPosting(true);
     setError("");
     try {
@@ -84,6 +88,7 @@ export default function DiscussionThread({ questionId }: { questionId: string })
     } catch (e) {
       setError(failure(e));
     } finally {
+      postingLock.current = false;
       setPosting(false);
     }
   }
@@ -91,7 +96,7 @@ export default function DiscussionThread({ questionId }: { questionId: string })
     <section className="mt-5 border-t border-slate-200 pt-4">
       <h3>Discussion</h3>
       {loading ? (
-        <p role="status">Loading comments…</p>
+        <CommentsSkeleton />
       ) : items.length ? (
         <Comments
           items={items}

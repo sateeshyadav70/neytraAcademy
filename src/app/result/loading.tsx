@@ -1,1 +1,5 @@
-export { default } from "../attempt/loading";
+import { PageSkeleton } from "@/components/ui/LoadingSkeleton";
+
+export default function Loading() {
+  return <PageSkeleton variant="result" />;
+}

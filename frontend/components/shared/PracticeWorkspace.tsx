@@ -1,6 +1,6 @@
 "use client";
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Bookmark, Printer, MessageCircle, Share2, RotateCcw } from "lucide-react";
 import { Prompt, Choices } from "@/components/question/Question";
@@ -12,9 +12,10 @@ import type {
   CheckAnswerResultDTO,
   QuestionExplanationDTO,
 } from "@/modules/question/types";
+import { CommentsSkeleton } from "@/components/ui/LoadingSkeleton";
 
 const Discussion = dynamic(() => import("./DiscussionThread"), {
-  loading: () => <p role="status">Loading discussion…</p>,
+  loading: () => <CommentsSkeleton />,
 });
 
 export function PrintButton() {
@@ -91,12 +92,15 @@ function Question({
   const [choice, setChoice] = useState<string>();
   const [answer, setAnswer] = useState<QuestionExplanationDTO>();
   const [busy, setBusy] = useState(false);
+  const checkLock = useRef(false);
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
   const [share, setShare] = useState("");
   const { ref, isVisible } = useIntersectionReveal();
   const path = "questions/" + q.id;
   async function check(id?: string) {
+    if (checkLock.current) return;
+    checkLock.current = true;
     setChoice(id);
     setError("");
     setBusy(true);
@@ -109,6 +113,7 @@ function Question({
       setError(failure(e));
       setChoice(undefined);
     } finally {
+      checkLock.current = false;
       setBusy(false);
     }
   }
@@ -210,6 +215,13 @@ function Question({
               </motion.div>
             )}
           </AnimatePresence>
+          {busy && (
+            <div className="answer-skeleton" aria-hidden="true">
+              <span className="skeleton-block skeleton-line skeleton-line-short" />
+              <span className="skeleton-block skeleton-line" />
+              <span className="skeleton-block skeleton-line skeleton-line-medium" />
+            </div>
+          )}
         </div>
         {error && <p role="alert">{error}</p>}
         <div ref={ref}>

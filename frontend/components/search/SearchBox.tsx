@@ -20,11 +20,15 @@ export function SearchBox({
   const [status, setStatus] = useState("");
   const [index, setIndex] = useState(-1);
   const ref = useRef<HTMLInputElement>(null);
+  const navigationLock = useRef(false);
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const id = useId();
   const q = query.trim();
   const visible = open && q.length >= 2;
+  useEffect(() => {
+    if (!pending) navigationLock.current = false;
+  }, [pending]);
   useEffect(() => {
     if (!global) return;
     function shortcut(e: KeyboardEvent) {
@@ -66,6 +70,8 @@ export function SearchBox({
     };
   }, [visible, q]);
   function go(href: string) {
+    if (navigationLock.current) return;
+    navigationLock.current = true;
     setOpen(false);
     ref.current?.blur();
     if (global) setQuery("");
