@@ -334,7 +334,7 @@ html[data-theme="dark"] .border-gray-200 {
   }
 }
 .wrap {
-  width: min(1200px, calc(100% - 64px));
+  width: min(1600px, calc(100% - 48px));
   margin-inline: auto;
 }
 .skip {
@@ -1306,7 +1306,7 @@ fieldset:enabled .choice:hover {
 
 @media (max-width: 1200px) {
   .wrap {
-    width: calc(100% - 44px);
+    width: calc(100% - 40px);
   }
   .nav-bar nav > div {
     padding-inline: 7px;
