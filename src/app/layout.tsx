@@ -24,16 +24,20 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <noscript>
           <style>
             {
-              ".hamburger,.question .no-print,.question button,.no-script-hide {display:none!important} .nav-bar{display:block!important} .nav-bar button{display:none!important}"
+              ".mobile-menu-button,.question .no-print,.question button,.no-script-hide {display:none!important} .app-sidebar{visibility:visible!important;transform:none!important} .sidebar-backdrop{display:none!important}"
             }
           </style>
         </noscript>
         <SmoothScrollProvider>
-          <Navbar />
-          <main id="main" tabIndex={-1} className="wrap">
-            {children}
-          </main>
-          <Footer />
+          <div className="app-shell">
+            <Navbar />
+            <div className="app-main">
+              <main id="main" tabIndex={-1} className="wrap">
+                {children}
+              </main>
+              <Footer />
+            </div>
+          </div>
         </SmoothScrollProvider>
       </body>
     </html>
