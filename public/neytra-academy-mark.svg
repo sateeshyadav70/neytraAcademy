@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" fill="none">
+  <style>
+    .part {
+      opacity: 0;
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: assemble 380ms cubic-bezier(.2,.75,.25,1) both;
+    }
+    .part-body { animation-delay: 0ms; }
+    .part-face { animation-delay: 100ms; }
+    .part-hair { animation-delay: 190ms; }
+    .part-cap { animation-delay: 280ms; }
+    .part-glasses { animation-delay: 370ms; }
+    .part-books { animation-delay: 470ms; }
+    .part-laptop { animation-delay: 570ms; }
+    .part-check {
+      stroke-dasharray: 48;
+      stroke-dashoffset: 48;
+      animation: draw 380ms ease-out 760ms forwards;
+    }
+    .part-code { animation-delay: 900ms; }
+    @keyframes assemble {
+      from { opacity: 0; transform: translateY(4px) scale(.88); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes draw { to { stroke-dashoffset: 0; } }
+    @media (prefers-reduced-motion: reduce) {
+      .part, .part-check { opacity: 1; animation: none; }
+      .part-check { stroke-dasharray: none; stroke-dashoffset: 0; }
+    }
+  </style>
+
+  <g class="part part-books" stroke="#0d5e32" stroke-width="2.2" stroke-linejoin="round">
+    <path fill="#168b4a" d="M42 51h21v7H42z" />
+    <path fill="#f8fffb" d="M44 52h15M44 55h13" stroke="#78a991" stroke-linecap="round" />
+    <path fill="#11783e" d="M40 58h23v7H40z" />
+    <path fill="#f8fffb" d="M43 60h15M43 63h13" stroke="#78a991" stroke-linecap="round" />
+  </g>
+  <g class="part part-body" stroke="#102234" stroke-width="2.4" stroke-linejoin="round">
+    <path fill="#159553" d="M19 47c2-8 8-12 17-12s15 4 17 12v5H19z" />
+    <path fill="#ffd49e" d="M29 31h14v9c-3 4-11 4-14 0z" />
+  </g>
+  <path class="part part-face" d="M23 25c0-9 5-15 13-15s13 6 13 15-5 15-13 15-13-6-13-15" fill="#ffd49e" stroke="#102234" stroke-width="2.4" stroke-linejoin="round" />
+  <g class="part part-hair" stroke="#102234" stroke-width="2.4" stroke-linejoin="round">
+    <path fill="#193b59" d="M23 25c-1-9 5-16 14-16 7 0 12 4 14 10-4-2-8-3-11-1-4 2-8 1-11-1-1 4-3 6-6 8z" />
+    <path d="M32 30c2 2 5 2 7 0" fill="none" stroke-width="2" stroke-linecap="round" />
+  </g>
+  <g class="part part-cap" stroke="#102234" stroke-width="2" stroke-linejoin="round">
+    <path fill="#087b3b" d="m18 13 18-7 18 7-18 7z" />
+    <path fill="#149453" d="M24 16v5c7 5 17 5 24 0v-5l-12 5z" />
+    <path d="M54 13v9" stroke="#f1b82d" stroke-linecap="round" />
+    <circle cx="54" cy="24" r="2" fill="#f1b82d" stroke="none" />
+  </g>
+  <g class="part part-glasses" fill="#e9f7ff" stroke="#102234" stroke-width="2.5">
+    <rect x="25" y="23" width="10" height="8" rx="3" />
+    <rect x="38" y="23" width="10" height="8" rx="3" />
+    <path d="M35 27h3M25 26l-3-1M48 26l3-1" fill="none" stroke-linecap="round" />
+  </g>
+  <g class="part part-laptop" stroke="#102234" stroke-width="2.4" stroke-linejoin="round">
+    <rect x="13" y="40" width="42" height="23" rx="4" fill="#f8fbff" />
+    <path d="M9 63h50l-3 4H13z" fill="#d9e6f2" />
+    <path class="part-check" d="m27 53 6 6 13-14" stroke="#149453" stroke-width="3.5" stroke-linecap="round" />
+  </g>
+  <g class="part part-code" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="15" cy="48" r="9" fill="#087b3b" stroke="#102234" />
+    <path d="m14 45-3 3 3 3m3-6 3 3-3 3" />
+  </g>
+</svg>
