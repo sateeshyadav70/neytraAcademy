@@ -22,6 +22,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { APP_NAME, BRAND_PARTS } from "@/lib/constants";
+import { BrandMark } from "@/components/layout/BrandMark";
 import { SearchBox } from "@/components/search/SearchBox";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 
@@ -98,19 +99,7 @@ const links: SidebarItem[] = [
 function Brand({ onClick }: { onClick?: () => void }) {
   return (
     <Link className="brand" href="/" aria-label={`${APP_NAME} home`} onClick={onClick}>
-      <svg width="42" height="42" viewBox="0 0 44 44" aria-hidden="true">
-        <path fill="#149453" d="M2 10Q12 10 21 16V39Q13 33 2 33Z" />
-        <path fill="#106638" d="M42 10Q32 10 23 16V39Q31 33 42 33Z" />
-        <path stroke="white" strokeWidth="7" fill="none" d="m13 16 8 8L36 5" />
-        <path
-          stroke="#149453"
-          strokeLinejoin="round"
-          strokeLinecap="round"
-          strokeWidth="4.5"
-          fill="none"
-          d="m14 15 7 7L36 4"
-        />
-      </svg>
+      <BrandMark />
       <span>
         {BRAND_PARTS[0]}<b>{BRAND_PARTS[1]}</b>
       </span>

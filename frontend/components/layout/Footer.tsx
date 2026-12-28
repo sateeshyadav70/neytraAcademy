@@ -1,6 +1,7 @@
 import { APP_NAME, APP_TAGLINE } from "@/lib/constants";
 import { ArrowUp, Instagram, Linkedin, Mail, Phone, X as XIcon, Youtube } from "lucide-react";
 import Link from "next/link";
+import { BrandMark } from "@/components/layout/BrandMark";
 
 const footerLinks: [string, string][] = [
   ["Home", "/"],
@@ -24,7 +25,7 @@ export function Footer() {
         <div className="footer-grid">
           <section className="footer-brand" aria-labelledby="footer-brand-title">
             <Link className="footer-logo" href="/" id="footer-brand-title">
-              <span className="footer-logo-mark" aria-hidden="true">N</span>
+              <span className="footer-logo-mark" aria-hidden="true"><BrandMark /></span>
               <span>{APP_NAME}</span>
             </Link>
             <p>{APP_TAGLINE}</p>
