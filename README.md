@@ -1,4 +1,4 @@
-# Neytr Academy · IndiaBIX Clone
+# Neytr Academy 
 
 An independently developed practice platform for aptitude, reasoning, programming and placement interviews. Work through a topic with explanations or take a timed test and review each answer.
 
