@@ -38,6 +38,12 @@ const serverEnvSchema = z.object({
   SESSION_SECRET: z
     .string()
     .min(16, "SESSION_SECRET must be at least 16 characters"),
+  CODING_ASSESSMENT_ADMIN_TOKEN: z.string().min(32).optional(),
+  JUDGE0_BASE_URL: z.string().url().optional(),
+  JUDGE0_AUTH_TOKEN: z.string().min(1).optional(),
+  JUDGE0_CPU_TIME_SECONDS: z.coerce.number().positive().max(10).default(2),
+  JUDGE0_WALL_TIME_SECONDS: z.coerce.number().positive().max(20).default(6),
+  JUDGE0_MEMORY_KB: z.coerce.number().int().min(32768).max(1048576).default(262144),
   RATE_LIMIT_WINDOW_SECONDS: z.coerce
     .number()
     .int()
@@ -75,6 +81,12 @@ function buildRawEnv() {
     SESSION_SECRET:
       process.env.SESSION_SECRET ??
       (isProd ? "" : "dev-only-insecure-secret-change-in-production"),
+    CODING_ASSESSMENT_ADMIN_TOKEN: process.env.CODING_ASSESSMENT_ADMIN_TOKEN || undefined,
+    JUDGE0_BASE_URL: process.env.JUDGE0_BASE_URL || undefined,
+    JUDGE0_AUTH_TOKEN: process.env.JUDGE0_AUTH_TOKEN || undefined,
+    JUDGE0_CPU_TIME_SECONDS: process.env.JUDGE0_CPU_TIME_SECONDS ?? "2",
+    JUDGE0_WALL_TIME_SECONDS: process.env.JUDGE0_WALL_TIME_SECONDS ?? "6",
+    JUDGE0_MEMORY_KB: process.env.JUDGE0_MEMORY_KB ?? "262144",
     RATE_LIMIT_WINDOW_SECONDS: process.env.RATE_LIMIT_WINDOW_SECONDS ?? "60",
     RATE_LIMIT_MAX_REQUESTS: process.env.RATE_LIMIT_MAX_REQUESTS ?? "120",
   };

@@ -1,8 +1,8 @@
-# Redis Caching Strategy — NeyTraAcademy
+# Redis Caching Strategy — Neytr Academy
 
 ## 1. Architecture Pattern
 
-NeyTraAcademy uses the **Cache-Aside (Lazy Loading)** pattern via `ioredis` with **namespace version counters** instead of dangerous `KEYS` or `FLUSHALL` commands.
+Neytr Academy uses the **Cache-Aside (Lazy Loading)** pattern via `ioredis` with **namespace version counters** instead of dangerous `KEYS` or `FLUSHALL` commands.
 
 - **Key Prefix**: Controlled via `REDIS_KEY_PREFIX` (default `indiabix`).
 - **Global Namespace Version Keys**:

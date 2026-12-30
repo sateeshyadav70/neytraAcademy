@@ -1,4 +1,4 @@
-# Low-Level Design (LLD) — NeyTraAcademy
+# Low-Level Design (LLD) — Neytr Academy
 
 ## 1. Directory Structure
 

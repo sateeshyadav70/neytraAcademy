@@ -1,0 +1,9 @@
+import { NextRequest } from "next/server";
+import { runCodeController } from "@/modules/coding-assessment/controller";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export function POST(request: NextRequest, { params }: { params: Promise<{ questionId: string }> }) {
+  return runCodeController(request, params);
+}

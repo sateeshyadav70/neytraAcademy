@@ -1,8 +1,8 @@
-# High-Level Design (HLD) — NeyTraAcademy
+# High-Level Design (HLD) — Neytr Academy
 
 ## 1. Architecture Overview
 
-NeyTraAcademy is a monolithic, modular full-stack **Next.js App Router** application serving both SSR/RSC web pages and versioned REST APIs (`/api/v1/*`) on the **Node.js runtime**.
+Neytr Academy is a monolithic, modular full-stack **Next.js App Router** application serving both SSR/RSC web pages and versioned REST APIs (`/api/v1/*`) on the **Node.js runtime**.
 
 ```mermaid
 flowchart TB

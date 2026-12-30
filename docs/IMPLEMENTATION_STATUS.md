@@ -1,6 +1,6 @@
-# NeyTraAcademy implementation status
+# Neytr Academy implementation status
 
-Updated 24 December 2026. NeyTraAcademy is an independent educational demo in the existing Next.js App Router project. The MongoDB database, seeder, Redis service and versioned REST API remain shared by pages and interactive features.
+Updated 24 December 2026. Neytr Academy is an independent educational demo in the existing Next.js App Router project. The MongoDB database, seeder, Redis service and versioned REST API remain shared by pages and interactive features.
 
 ## Project folders
 
@@ -53,7 +53,7 @@ To rerun the browser suite after a production build, set `PLAYWRIGHT_CHANNEL=chr
 
 ## Design references
 
-The [IndiaBIX directory](https://www.indiabix.com/), [practice navigation](https://www.indiabix.com/aptitude/problems-on-trains/), [online test workflow](https://www.indiabix.com/online-test/aptitude-test/1) and [interview index](https://www.indiabix.com/hr-interview/questions-and-answers/) informed the organization of topics and review steps. NeyTraAcademy uses its own green book mark, study illustration, layouts and existing local educational records.
+The [IndiaBIX directory](https://www.indiabix.com/), [practice navigation](https://www.indiabix.com/aptitude/problems-on-trains/), [online test workflow](https://www.indiabix.com/online-test/aptitude-test/1) and [interview index](https://www.indiabix.com/hr-interview/questions-and-answers/) informed the organization of topics and review steps. Neytr Academy uses its own green book mark, study illustration, layouts and existing local educational records.
 
 ## Latest checks
 

@@ -68,6 +68,10 @@ export default async function Home() {
               <b>{tests.meta.total}</b> Online Tests
             </span>
           </div>
+          <div className="home-student-actions">
+            <Link className="btn primary" href="/coding-practice/two-sum">Try a coding problem <ArrowRight size={16} /></Link>
+            <Link className="btn" href="/coding-assessment">Browse coding practice</Link>
+          </div>
         </div>
         <Image
           src="/study.svg"

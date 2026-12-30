@@ -1,4 +1,4 @@
-# NeyTraAcademy · IndiaBIX Clone
+# Neytr Academy · IndiaBIX Clone
 
 An independently developed practice platform for aptitude, reasoning, programming and placement interviews. Work through a topic with explanations or take a timed test and review each answer.
 
@@ -1112,4 +1112,4 @@ npm run seed:verify
 
 **Sateesh Kumar** · Full Stack Developer
 
-Developed independently as a Full-Stack Developer technical recruitment assignment for **Velhu Global Solution**. NeyTraAcademy is an educational project inspired by [IndiaBIX](https://www.indiabix.com/). It has no affiliation with or endorsement from IndiaBIX. The practice material and sample placement papers are for learning. Fictional samples do not represent official employer assessments.
+Developed independently as a Full-Stack Developer technical recruitment assignment for **Velhu Global Solution**. Neytr Academy is an educational project inspired by [IndiaBIX](https://www.indiabix.com/). It has no affiliation with or endorsement from IndiaBIX. The practice material and sample placement papers are for learning. Fictional samples do not represent official employer assessments.

@@ -1,4 +1,4 @@
-# NeyTraAcademy interview preparation
+# Neytr Academy interview preparation
 
 Each answer starts in English and ends with a spoken Hinglish version. Paths are relative to the repository. Start with the [guided walkthrough](PROJECT_WALKTHROUGH.md) for a live demo.
 

@@ -5,11 +5,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ArrowUpRight,
-  BookOpen,
-  BrainCircuit,
+  BookOpenText,
   BriefcaseBusiness,
   Bookmark,
   Calculator,
+  Code,
   ChevronDown,
   Code2,
   FileText,
@@ -44,20 +44,12 @@ const links: SidebarItem[] = [
     children: [
       ["Arithmetic Aptitude", "/practice/arithmetic-aptitude"],
       ["Data Interpretation", "/practice/data-interpretation"],
-    ],
-  },
-  {
-    name: "Reasoning",
-    url: "/practice/logical-reasoning",
-    section: "Learn & practice",
-    icon: BrainCircuit,
-    children: [
       ["Logical Reasoning", "/practice/logical-reasoning"],
       ["Verbal Reasoning", "/practice/verbal-reasoning"],
       ["Non-Verbal Reasoning", "/practice/non-verbal-reasoning"],
+      ["Verbal Ability", "/practice/verbal-ability"],
     ],
   },
-  { name: "Verbal Ability", url: "/practice/verbal-ability", section: "Learn & practice", icon: BookOpen },
   {
     name: "General Knowledge",
     url: "/practice/general-knowledge",
@@ -80,6 +72,8 @@ const links: SidebarItem[] = [
     ],
   },
   { name: "Online Tests", url: "/online-test", section: "Prepare", icon: Timer },
+  { name: "Coding Assessment", url: "/coding-assessment", section: "Prepare", icon: Code },
+  { name: "Research Papers", url: "/research-papers", section: "Prepare", icon: BookOpenText },
   {
     name: "Interview",
     url: "/interview",
@@ -113,14 +107,16 @@ export function Navbar() {
   const [expanded, setExpanded] = useState("");
   const toggle = useRef<HTMLButtonElement>(null);
   const sidebar = useRef<HTMLElement>(null);
-  const exam = path.startsWith("/attempt/");
+  const exam = path.startsWith("/attempt/") || /\/coding-assessment\/[^/]+\/attempt\//.test(path);
 
   useEffect(() => {
-    const activeGroup = links.find((item) =>
-      item.children?.some(([, href]) => path === href || path.startsWith(href + "/")),
-    );
-    setExpanded(activeGroup?.name ?? "");
-    setMenu(false);
+    queueMicrotask(() => {
+      const activeGroup = links.find((item) =>
+        item.children?.some(([, href]) => path === href || path.startsWith(href + "/")),
+      );
+      setExpanded(activeGroup?.name ?? "");
+      setMenu(false);
+    });
   }, [path]);
 
   useEffect(() => {

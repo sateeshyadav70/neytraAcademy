@@ -1,4 +1,4 @@
-# REST API Contract — NeyTraAcademy (`/api/v1`)
+# REST API Contract — Neytr Academy (`/api/v1`)
 
 All endpoints run on the Node.js runtime (`export const runtime = "nodejs"`).
 

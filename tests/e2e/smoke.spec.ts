@@ -147,7 +147,7 @@ test("mobile navigation, articles, keyboard suggestions, paginated search", asyn
   await expect(page.locator("h1")).toHaveText("Group Discussion Topics");
   await page.locator("main a.listing").first().click();
   await expect(page.locator(".reading")).toBeVisible();
-  const search = page.getByRole("combobox", { name: "Search NeyTraAcademy" });
+  const search = page.getByRole("combobox", { name: "Search Neytr Academy" });
   await search.fill("percent");
   await expect(page.getByRole("option").first()).toBeVisible();
   await search.press("ArrowDown");

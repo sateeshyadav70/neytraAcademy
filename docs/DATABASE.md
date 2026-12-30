@@ -1,4 +1,4 @@
-# Database Design (MongoDB & Mongoose) — NeyTraAcademy
+# Database Design (MongoDB & Mongoose) — Neytr Academy
 
 ## 1. Entity Relationship Diagram
 

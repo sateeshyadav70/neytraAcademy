@@ -1,4 +1,4 @@
-# NeyTraAcademy project walkthrough
+# Neytr Academy project walkthrough
 
 Follow a learner through the app. Run the [local setup](../README.md#local-setup) first. Use a disposable database when demonstrating writes.
 

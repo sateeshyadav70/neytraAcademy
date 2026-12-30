@@ -1,8 +1,8 @@
-# Requirements Specification — NeyTraAcademy (IndiaBIX Clone)
+# Requirements Specification — Neytr Academy (IndiaBIX Clone)
 
 ## 1. Project Overview
 
-**NeyTraAcademy** is an original, production-quality aptitude, reasoning, programming, and placement preparation platform inspired by the navigation, practice experience, and mock-test workflows of IndiaBIX. Built as a full-stack Next.js (App Router) repository with TypeScript (strict mode), MongoDB (Mongoose), and Redis caching.
+**Neytr Academy** is an original, production-quality aptitude, reasoning, programming, and placement preparation platform inspired by the navigation, practice experience, and mock-test workflows of IndiaBIX. Built as a full-stack Next.js (App Router) repository with TypeScript (strict mode), MongoDB (Mongoose), and Redis caching.
 
 > All educational questions, explanations, formulas, articles, and branding are **100% original**. No copyrighted questions, assets, or source code are copied from external websites.
 
