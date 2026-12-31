@@ -6,11 +6,14 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
+  ArrowLeftRight,
   ArrowRight,
+  ArrowUpDown,
   Check,
   CheckCircle2,
   Clock3,
   Copy,
+  LayoutPanelLeft,
   Lightbulb,
   Minus,
   Palette,
@@ -88,12 +91,24 @@ function draftKey(slug: string, language: CodingLanguage) {
 }
 
 const SPLIT_STORAGE_KEY = "neytra:compiler:split";
+const LAYOUT_STORAGE_KEY = "neytra:compiler:layout";
 const DEFAULT_SPLIT = 42;
 const MIN_SPLIT = 24;
 const MAX_SPLIT = 62;
+const DEFAULT_EDITOR_PCT = 62;
+const MIN_EDITOR_PCT = 28;
+const MAX_EDITOR_PCT = 78;
+
+type QuestionSide = "left" | "right";
+type ConsolePosition = "bottom" | "top";
+type MobileTab = "problem" | "code" | "cases";
 
 function clampSplit(value: number): number {
   return Math.min(MAX_SPLIT, Math.max(MIN_SPLIT, value));
+}
+
+function clampEditorPct(value: number): number {
+  return Math.min(MAX_EDITOR_PCT, Math.max(MIN_EDITOR_PCT, value));
 }
 
 const TIMER_PRESETS = [5, 10, 15, 20, 30, 45, 60];
@@ -127,10 +142,16 @@ function CodingPracticeWorkspaceInner({ problem }: { problem: PracticeProblem })
   const [customThemeSelected, setCustomThemeSelected] = useState(false);
   const [splitPercent, setSplitPercent] = useState(DEFAULT_SPLIT);
   const [isResizing, setIsResizing] = useState(false);
-  const [openMenu, setOpenMenu] = useState<"font" | "theme" | null>(null);
+  const [editorPercent, setEditorPercent] = useState(DEFAULT_EDITOR_PCT);
+  const [isHResizing, setIsHResizing] = useState(false);
+  const [questionSide, setQuestionSide] = useState<QuestionSide>("left");
+  const [consolePosition, setConsolePosition] = useState<ConsolePosition>("bottom");
+  const [mobileTab, setMobileTab] = useState<MobileTab>("code");
+  const [openMenu, setOpenMenu] = useState<"font" | "theme" | "layout" | null>(null);
   const [lastRunAll, setLastRunAll] = useState(false);
   const monacoRef = useRef<typeof import("monaco-editor") | null>(null);
   const splitRef = useRef<HTMLDivElement>(null);
+  const editorStackRef = useRef<HTMLDivElement>(null);
   const toolbarMenusRef = useRef<HTMLDivElement>(null);
   const [result, setResult] = useState<PracticeResponse>();
   const [resultNames, setResultNames] = useState<string[]>([]);
@@ -164,11 +185,29 @@ function CodingPracticeWorkspaceInner({ problem }: { problem: PracticeProblem })
     [selectedCase, testCases],
   );
 
-  // Load saved font/theme/split preferences & coding webfonts on mount.
+  // Load saved font/theme/split/layout preferences & coding webfonts on mount.
   useEffect(() => {
     const prefs = loadEditorPrefs();
     const isLightApp = document.documentElement.dataset.theme === "light";
     const savedSplit = Number(window.localStorage.getItem(SPLIT_STORAGE_KEY));
+    let savedLayout: {
+      editorPercent?: number;
+      questionSide?: QuestionSide;
+      consolePosition?: ConsolePosition;
+    } | null = null;
+    try {
+      const raw = window.localStorage.getItem(LAYOUT_STORAGE_KEY);
+      if (raw) {
+        savedLayout = JSON.parse(raw) as {
+          editorPercent?: number;
+          questionSide?: QuestionSide;
+          consolePosition?: ConsolePosition;
+        };
+      }
+    } catch {
+      savedLayout = null;
+    }
+    const layoutToApply = savedLayout;
     queueMicrotask(() => {
       setFontId(prefs.fontId);
       setFontSize(prefs.fontSize);
@@ -177,9 +216,55 @@ function CodingPracticeWorkspaceInner({ problem }: { problem: PracticeProblem })
       if (Number.isFinite(savedSplit) && savedSplit >= MIN_SPLIT && savedSplit <= MAX_SPLIT) {
         setSplitPercent(savedSplit);
       }
+      if (layoutToApply) {
+        if (
+          typeof layoutToApply.editorPercent === "number" &&
+          Number.isFinite(layoutToApply.editorPercent)
+        ) {
+          setEditorPercent(clampEditorPct(layoutToApply.editorPercent));
+        }
+        if (layoutToApply.questionSide === "left" || layoutToApply.questionSide === "right") {
+          setQuestionSide(layoutToApply.questionSide);
+        }
+        if (
+          layoutToApply.consolePosition === "bottom" ||
+          layoutToApply.consolePosition === "top"
+        ) {
+          setConsolePosition(layoutToApply.consolePosition);
+        }
+      }
     });
     ensureCodingFontsLoaded(() => monacoRef.current?.editor.remeasureFonts());
   }, []);
+
+  function saveLayout(next: {
+    editorPercent?: number;
+    questionSide?: QuestionSide;
+    consolePosition?: ConsolePosition;
+  }) {
+    const payload = {
+      editorPercent: clampEditorPct(next.editorPercent ?? editorPercent),
+      questionSide: next.questionSide ?? questionSide,
+      consolePosition: next.consolePosition ?? consolePosition,
+    };
+    setEditorPercent(payload.editorPercent);
+    setQuestionSide(payload.questionSide);
+    setConsolePosition(payload.consolePosition);
+    try {
+      window.localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+      // Ignore storage failures.
+    }
+  }
+
+  function resetAllLayout() {
+    persistSplit(DEFAULT_SPLIT);
+    saveLayout({
+      editorPercent: DEFAULT_EDITOR_PCT,
+      questionSide: "left",
+      consolePosition: "bottom",
+    });
+  }
 
   function persistSplit(next: number) {
     const clamped = clampSplit(next);
@@ -202,8 +287,11 @@ function CodingPracticeWorkspaceInner({ problem }: { problem: PracticeProblem })
     if (!isResizing || !splitRef.current) return;
     const rect = splitRef.current.getBoundingClientRect();
     if (rect.width <= 0) return;
-    const percent = ((event.clientX - rect.left) / rect.width) * 100;
-    setSplitPercent(clampSplit(percent));
+    const rawPct =
+      questionSide === "left"
+        ? ((event.clientX - rect.left) / rect.width) * 100
+        : ((rect.right - event.clientX) / rect.width) * 100;
+    setSplitPercent(clampSplit(rawPct));
   }
 
   function handleResizerPointerUp(event: React.PointerEvent<HTMLDivElement>) {
@@ -216,18 +304,57 @@ function CodingPracticeWorkspaceInner({ problem }: { problem: PracticeProblem })
   }
 
   function handleResizerKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    const step = questionSide === "left" ? 2 : -2;
     if (event.key === "ArrowLeft") {
       event.preventDefault();
-      persistSplit(splitPercent - 2);
+      persistSplit(splitPercent - step);
     } else if (event.key === "ArrowRight") {
       event.preventDefault();
-      persistSplit(splitPercent + 2);
+      persistSplit(splitPercent + step);
     } else if (event.key === "Home") {
       event.preventDefault();
       persistSplit(MIN_SPLIT);
     } else if (event.key === "End") {
       event.preventDefault();
       persistSplit(MAX_SPLIT);
+    }
+  }
+
+  function handleHResizerPointerDown(event: React.PointerEvent<HTMLDivElement>) {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setIsHResizing(true);
+  }
+
+  function handleHResizerPointerMove(event: React.PointerEvent<HTMLDivElement>) {
+    if (!isHResizing || !editorStackRef.current) return;
+    const rect = editorStackRef.current.getBoundingClientRect();
+    if (rect.height <= 0) return;
+    const rawPct =
+      consolePosition === "bottom"
+        ? ((event.clientY - rect.top) / rect.height) * 100
+        : ((rect.bottom - event.clientY) / rect.height) * 100;
+    setEditorPercent(clampEditorPct(rawPct));
+  }
+
+  function handleHResizerPointerUp(event: React.PointerEvent<HTMLDivElement>) {
+    if (!isHResizing) return;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    setIsHResizing(false);
+    saveLayout({ editorPercent });
+  }
+
+  function handleHResizerKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    const step = consolePosition === "bottom" ? 3 : -3;
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      saveLayout({ editorPercent: editorPercent - step });
+    } else if (event.key === "ArrowDown") {
+      event.preventDefault();
+      saveLayout({ editorPercent: editorPercent + step });
     }
   }
 
@@ -424,6 +551,7 @@ function CodingPracticeWorkspaceInner({ problem }: { problem: PracticeProblem })
       setError("");
       setResult(undefined);
       setBottomTab("output");
+      setMobileTab("cases");
       try {
         const chosen = all ? testCases : [activeCase];
         const data = await codingSend<PracticeResponse>("coding-practice/run", {
@@ -655,9 +783,45 @@ function CodingPracticeWorkspaceInner({ problem }: { problem: PracticeProblem })
         </div>
       </header>
 
+      <nav className="compiler-mobile-tabs" aria-label="Workspace view">
+        <button
+          type="button"
+          className={mobileTab === "problem" ? "active" : ""}
+          onClick={() => setMobileTab("problem")}
+        >
+          Problem
+        </button>
+        <button
+          type="button"
+          className={mobileTab === "code" ? "active" : ""}
+          onClick={() => setMobileTab("code")}
+        >
+          Code
+        </button>
+        <button
+          type="button"
+          className={mobileTab === "cases" ? "active" : ""}
+          onClick={() => setMobileTab("cases")}
+        >
+          Test Cases
+          {result && (
+            <span
+              className={`compiler-result-count ${
+                result.passed === result.total ? "is-pass" : "is-fail"
+              }`}
+            >
+              {result.passed}/{result.total}
+            </span>
+          )}
+        </button>
+      </nav>
+
       <div
         ref={splitRef}
-        className={`compiler-split${isResizing ? " is-resizing" : ""}`}
+        className={`compiler-split${isResizing ? " is-resizing" : ""}${
+          questionSide === "right" ? " is-swapped" : ""
+        }`}
+        data-mobile-tab={mobileTab}
         style={{ "--compiler-left-width": `${splitPercent}%` } as React.CSSProperties}
       >
         <section
@@ -984,6 +1148,79 @@ function CodingPracticeWorkspaceInner({ problem }: { problem: PracticeProblem })
                 )}
               </div>
 
+              <div className="compiler-menu-anchor compiler-desktop-only">
+                <button
+                  type="button"
+                  className={`btn compiler-icon-square${openMenu === "layout" ? " is-active" : ""}`}
+                  onClick={() => setOpenMenu((cur) => (cur === "layout" ? null : "layout"))}
+                  aria-expanded={openMenu === "layout"}
+                  aria-haspopup="true"
+                  title="Change pane layout"
+                  aria-label="Change pane layout"
+                >
+                  <LayoutPanelLeft size={14} aria-hidden="true" />
+                </button>
+                {openMenu === "layout" && (
+                  <div className="compiler-popover compiler-layout-popover" role="menu" aria-label="Workspace layout">
+                    <div className="compiler-popover-head">
+                      <span>Workspace layout</span>
+                    </div>
+                    <div className="compiler-layout-group">
+                      <span className="compiler-layout-label">
+                        <ArrowLeftRight size={13} aria-hidden="true" /> Question position
+                      </span>
+                      <div className="compiler-segmented">
+                        <button
+                          type="button"
+                          className={questionSide === "left" ? "active" : ""}
+                          onClick={() => saveLayout({ questionSide: "left" })}
+                        >
+                          Left
+                        </button>
+                        <button
+                          type="button"
+                          className={questionSide === "right" ? "active" : ""}
+                          onClick={() => saveLayout({ questionSide: "right" })}
+                        >
+                          Right
+                        </button>
+                      </div>
+                    </div>
+                    <div className="compiler-layout-group">
+                      <span className="compiler-layout-label">
+                        <ArrowUpDown size={13} aria-hidden="true" /> Test cases position
+                      </span>
+                      <div className="compiler-segmented">
+                        <button
+                          type="button"
+                          className={consolePosition === "bottom" ? "active" : ""}
+                          onClick={() => saveLayout({ consolePosition: "bottom" })}
+                        >
+                          Bottom
+                        </button>
+                        <button
+                          type="button"
+                          className={consolePosition === "top" ? "active" : ""}
+                          onClick={() => saveLayout({ consolePosition: "top" })}
+                        >
+                          Top
+                        </button>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="compiler-popover-reset"
+                      onClick={() => {
+                        resetAllLayout();
+                        setOpenMenu(null);
+                      }}
+                    >
+                      <RotateCcw size={12} aria-hidden="true" /> Reset layout &amp; sizes
+                    </button>
+                  </div>
+                )}
+              </div>
+
               <button
                 type="button"
                 className="btn compiler-icon-square"
@@ -1011,63 +1248,63 @@ function CodingPracticeWorkspaceInner({ problem }: { problem: PracticeProblem })
           </div>
 
           <div
-            className="compiler-editor-frame"
-            style={{ background: activeTheme.bg }}
-            data-lenis-prevent
+            ref={editorStackRef}
+            className={`compiler-editor-stack${isHResizing ? " is-resizing" : ""}${
+              consolePosition === "top" ? " is-console-top" : ""
+            }`}
+            style={{ "--compiler-editor-pct": `${editorPercent}%` } as React.CSSProperties}
           >
-            <MonacoEditor
-              height="100%"
-              language={MONACO_LANG[language]}
-              theme={editorTheme}
-              beforeMount={registerCustomMonacoThemes}
-              value={code}
-              onChange={(value) => handleCodeChange(value ?? "")}
-              onMount={onEditorMount}
-              options={{
-                fontSize,
-                fontFamily: activeFont.fontFamily,
-                fontLigatures: activeFont.ligatures,
-                minimap: { enabled: false },
-                automaticLayout: true,
-                scrollBeyondLastLine: false,
-                smoothScrolling: true,
-                wordWrap: "on",
-                tabSize: 4,
-                insertSpaces: true,
-                bracketPairColorization: { enabled: true },
-                padding: { top: 14, bottom: 14 },
-              }}
-            />
-          </div>
-
-          <div className="compiler-runbar">
-            <span className="compiler-shortcut-hint">
-              <kbd>Ctrl</kbd>+<kbd>Enter</kbd> run · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+
-              <kbd>Enter</kbd> submit
-            </span>
-            <div className="compiler-run-buttons">
-              <button
-                type="button"
-                className="btn"
-                disabled={busyMode !== null}
-                onClick={() => void runTests(false)}
-              >
-                <Play size={15} aria-hidden="true" />
-                {busyMode === "sample" ? "Running…" : "Run"}
-              </button>
-              <button
-                type="button"
-                className="btn primary"
-                disabled={busyMode !== null}
-                onClick={() => void runTests(true)}
-              >
-                <Send size={14} aria-hidden="true" />
-                {busyMode === "all" ? "Submitting…" : "Submit"}
-              </button>
+            <div
+              className="compiler-editor-frame"
+              style={{ background: activeTheme.bg }}
+              data-lenis-prevent
+            >
+              <MonacoEditor
+                height="100%"
+                language={MONACO_LANG[language]}
+                theme={editorTheme}
+                beforeMount={registerCustomMonacoThemes}
+                value={code}
+                onChange={(value) => handleCodeChange(value ?? "")}
+                onMount={onEditorMount}
+                options={{
+                  fontSize,
+                  fontFamily: activeFont.fontFamily,
+                  fontLigatures: activeFont.ligatures,
+                  minimap: { enabled: false },
+                  automaticLayout: true,
+                  scrollBeyondLastLine: false,
+                  smoothScrolling: true,
+                  wordWrap: "on",
+                  tabSize: 4,
+                  insertSpaces: true,
+                  bracketPairColorization: { enabled: true },
+                  padding: { top: 14, bottom: 14 },
+                }}
+              />
             </div>
-          </div>
 
-          <div className="compiler-console">
+            <div
+              className={`compiler-h-resizer${isHResizing ? " is-dragging" : ""}`}
+              role="separator"
+              aria-orientation="horizontal"
+              aria-label="Resize code editor and test cases height"
+              aria-valuemin={MIN_EDITOR_PCT}
+              aria-valuemax={MAX_EDITOR_PCT}
+              aria-valuenow={Math.round(editorPercent)}
+              tabIndex={0}
+              title="Drag to adjust height · Double-click to reset"
+              onPointerDown={handleHResizerPointerDown}
+              onPointerMove={handleHResizerPointerMove}
+              onPointerUp={handleHResizerPointerUp}
+              onPointerCancel={handleHResizerPointerUp}
+              onKeyDown={handleHResizerKeyDown}
+              onDoubleClick={() => saveLayout({ editorPercent: DEFAULT_EDITOR_PCT })}
+            >
+              <span className="compiler-h-resizer-grip" aria-hidden="true" />
+            </div>
+
+            <div className="compiler-console">
             <div className="compiler-pane-tabs" role="tablist" aria-label="Console">
               <button
                 type="button"
@@ -1241,6 +1478,41 @@ function CodingPracticeWorkspaceInner({ problem }: { problem: PracticeProblem })
                 )}
               </div>
             )}
+            </div>
+          </div>
+
+          <div className="compiler-runbar">
+            <div className="compiler-run-buttons">
+              <div className="compiler-tooltip-wrap">
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={busyMode !== null}
+                  onClick={() => void runTests(false)}
+                >
+                  <Play size={15} aria-hidden="true" />
+                  {busyMode === "sample" ? "Running…" : "Run"}
+                </button>
+                <span className="compiler-hover-tooltip" role="tooltip">
+                  Run sample · <kbd>Ctrl</kbd>+<kbd>Enter</kbd>
+                </span>
+              </div>
+
+              <div className="compiler-tooltip-wrap">
+                <button
+                  type="button"
+                  className="btn primary"
+                  disabled={busyMode !== null}
+                  onClick={() => void runTests(true)}
+                >
+                  <Send size={14} aria-hidden="true" />
+                  {busyMode === "all" ? "Submitting…" : "Submit"}
+                </button>
+                <span className="compiler-hover-tooltip" role="tooltip">
+                  Submit all · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd>
+                </span>
+              </div>
+            </div>
           </div>
         </section>
       </div>
