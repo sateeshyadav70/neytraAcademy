@@ -13,13 +13,16 @@ import {
   Copy,
   Lightbulb,
   Minus,
+  Palette,
   Pause,
   Play,
   Plus,
   RotateCcw,
+  Send,
   Terminal,
   Timer,
   Trophy,
+  Type,
   XCircle,
 } from "lucide-react";
 import {
@@ -34,6 +37,18 @@ import {
   type PracticeProblem,
   type PracticeTestCase,
 } from "@/lib/coding-practice-problems";
+import {
+  EDITOR_FONTS,
+  EDITOR_THEMES,
+  ensureCodingFontsLoaded,
+  getEditorFont,
+  getEditorTheme,
+  loadEditorPrefs,
+  registerCustomMonacoThemes,
+  saveEditorPrefs,
+  type EditorFontId,
+  type EditorThemeId,
+} from "@/lib/editor-preferences";
 
 const MonacoEditor = dynamic(() => import("@monaco-editor/react"), {
   ssr: false,
@@ -72,6 +87,15 @@ function draftKey(slug: string, language: CodingLanguage) {
   return `neytra:practice:v3:${slug}:${language}`;
 }
 
+const SPLIT_STORAGE_KEY = "neytra:compiler:split";
+const DEFAULT_SPLIT = 42;
+const MIN_SPLIT = 24;
+const MAX_SPLIT = 62;
+
+function clampSplit(value: number): number {
+  return Math.min(MAX_SPLIT, Math.max(MIN_SPLIT, value));
+}
+
 const TIMER_PRESETS = [5, 10, 15, 20, 30, 45, 60];
 
 function formatCountdown(totalSeconds: number): string {
@@ -97,8 +121,17 @@ function CodingPracticeWorkspaceInner({ problem }: { problem: PracticeProblem })
   const [leftTab, setLeftTab] = useState<LeftTab>("description");
   const [bottomTab, setBottomTab] = useState<BottomTab>("cases");
   const [showHint, setShowHint] = useState(false);
+  const [fontId, setFontId] = useState<EditorFontId>("jetbrains-mono");
   const [fontSize, setFontSize] = useState(14);
-  const [editorTheme, setEditorTheme] = useState<"vs-dark" | "light">("vs-dark");
+  const [editorTheme, setEditorTheme] = useState<EditorThemeId>("vs-dark");
+  const [customThemeSelected, setCustomThemeSelected] = useState(false);
+  const [splitPercent, setSplitPercent] = useState(DEFAULT_SPLIT);
+  const [isResizing, setIsResizing] = useState(false);
+  const [openMenu, setOpenMenu] = useState<"font" | "theme" | null>(null);
+  const [lastRunAll, setLastRunAll] = useState(false);
+  const monacoRef = useRef<typeof import("monaco-editor") | null>(null);
+  const splitRef = useRef<HTMLDivElement>(null);
+  const toolbarMenusRef = useRef<HTMLDivElement>(null);
   const [result, setResult] = useState<PracticeResponse>();
   const [resultNames, setResultNames] = useState<string[]>([]);
   const [busyMode, setBusyMode] = useState<"sample" | "all" | null>(null);
@@ -131,31 +164,125 @@ function CodingPracticeWorkspaceInner({ problem }: { problem: PracticeProblem })
     [selectedCase, testCases],
   );
 
-  // Sync Monaco theme with the app's light/dark toggle.
+  // Load saved font/theme/split preferences & coding webfonts on mount.
   useEffect(() => {
+    const prefs = loadEditorPrefs();
+    const isLightApp = document.documentElement.dataset.theme === "light";
+    const savedSplit = Number(window.localStorage.getItem(SPLIT_STORAGE_KEY));
+    queueMicrotask(() => {
+      setFontId(prefs.fontId);
+      setFontSize(prefs.fontSize);
+      setCustomThemeSelected(prefs.customThemeSelected);
+      setEditorTheme(prefs.customThemeSelected ? prefs.themeId : isLightApp ? "light" : "vs-dark");
+      if (Number.isFinite(savedSplit) && savedSplit >= MIN_SPLIT && savedSplit <= MAX_SPLIT) {
+        setSplitPercent(savedSplit);
+      }
+    });
+    ensureCodingFontsLoaded(() => monacoRef.current?.editor.remeasureFonts());
+  }, []);
+
+  function persistSplit(next: number) {
+    const clamped = clampSplit(next);
+    setSplitPercent(clamped);
+    try {
+      window.localStorage.setItem(SPLIT_STORAGE_KEY, String(Math.round(clamped * 10) / 10));
+    } catch {
+      // Ignore storage failures.
+    }
+  }
+
+  function handleResizerPointerDown(event: React.PointerEvent<HTMLDivElement>) {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setIsResizing(true);
+  }
+
+  function handleResizerPointerMove(event: React.PointerEvent<HTMLDivElement>) {
+    if (!isResizing || !splitRef.current) return;
+    const rect = splitRef.current.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const percent = ((event.clientX - rect.left) / rect.width) * 100;
+    setSplitPercent(clampSplit(percent));
+  }
+
+  function handleResizerPointerUp(event: React.PointerEvent<HTMLDivElement>) {
+    if (!isResizing) return;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    setIsResizing(false);
+    persistSplit(splitPercent);
+  }
+
+  function handleResizerKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      persistSplit(splitPercent - 2);
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      persistSplit(splitPercent + 2);
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      persistSplit(MIN_SPLIT);
+    } else if (event.key === "End") {
+      event.preventDefault();
+      persistSplit(MAX_SPLIT);
+    }
+  }
+
+  // Follow the app's dark/light toggle unless the student picked a custom editor theme.
+  useEffect(() => {
+    if (customThemeSelected) return;
     const syncTheme = () => {
       const isLight = document.documentElement.dataset.theme === "light";
       setEditorTheme(isLight ? "light" : "vs-dark");
     };
-    syncTheme();
     const observer = new MutationObserver(syncTheme);
     observer.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ["data-theme"],
     });
     return () => observer.disconnect();
-  }, []);
+  }, [customThemeSelected]);
 
-  // Close timer popover on outside click or Escape key.
+  function updateFontId(nextFontId: EditorFontId) {
+    setFontId(nextFontId);
+    saveEditorPrefs({ fontId: nextFontId, fontSize, themeId: editorTheme, customThemeSelected });
+    window.setTimeout(() => monacoRef.current?.editor.remeasureFonts(), 120);
+  }
+
+  function updateFontSize(nextSize: number) {
+    const clamped = Math.min(22, Math.max(11, nextSize));
+    setFontSize(clamped);
+    saveEditorPrefs({ fontId, fontSize: clamped, themeId: editorTheme, customThemeSelected });
+  }
+
+  function updateEditorTheme(nextThemeId: EditorThemeId) {
+    setEditorTheme(nextThemeId);
+    setCustomThemeSelected(true);
+    saveEditorPrefs({ fontId, fontSize, themeId: nextThemeId, customThemeSelected: true });
+  }
+
+  const activeFont = useMemo(() => getEditorFont(fontId), [fontId]);
+  const activeTheme = useMemo(() => getEditorTheme(editorTheme), [editorTheme]);
+
+  // Close timer or toolbar popovers on outside click or Escape key.
   useEffect(() => {
-    if (!timerConfigOpen) return;
+    if (!timerConfigOpen && !openMenu) return;
     const onPointerDown = (event: MouseEvent) => {
-      if (!timerBoxRef.current?.contains(event.target as Node)) {
+      if (timerConfigOpen && !timerBoxRef.current?.contains(event.target as Node)) {
         setTimerConfigOpen(false);
+      }
+      if (openMenu && !toolbarMenusRef.current?.contains(event.target as Node)) {
+        setOpenMenu(null);
       }
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setTimerConfigOpen(false);
+      if (event.key === "Escape") {
+        setTimerConfigOpen(false);
+        setOpenMenu(null);
+      }
     };
     document.addEventListener("mousedown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
@@ -163,7 +290,7 @@ function CodingPracticeWorkspaceInner({ problem }: { problem: PracticeProblem })
       document.removeEventListener("mousedown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [timerConfigOpen]);
+  }, [timerConfigOpen, openMenu]);
 
   // Drift-free reverse countdown using a wall-clock deadline computed inside the effect.
   useEffect(() => {
@@ -293,6 +420,7 @@ function CodingPracticeWorkspaceInner({ problem }: { problem: PracticeProblem })
     async (all: boolean) => {
       if (busyMode) return;
       setBusyMode(all ? "all" : "sample");
+      setLastRunAll(all);
       setError("");
       setResult(undefined);
       setBottomTab("output");
@@ -331,6 +459,8 @@ function CodingPracticeWorkspaceInner({ problem }: { problem: PracticeProblem })
     instance: import("monaco-editor").editor.IStandaloneCodeEditor,
     monaco: typeof import("monaco-editor"),
   ) {
+    monacoRef.current = monaco;
+    ensureCodingFontsLoaded(() => monaco.editor.remeasureFonts());
     instance.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => runRef.current(false));
     instance.addCommand(
       monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.Enter,
@@ -525,8 +655,16 @@ function CodingPracticeWorkspaceInner({ problem }: { problem: PracticeProblem })
         </div>
       </header>
 
-      <div className="compiler-split">
-        <section className="panel compiler-problem-pane" aria-label="Problem description">
+      <div
+        ref={splitRef}
+        className={`compiler-split${isResizing ? " is-resizing" : ""}`}
+        style={{ "--compiler-left-width": `${splitPercent}%` } as React.CSSProperties}
+      >
+        <section
+          className="panel compiler-problem-pane"
+          aria-label="Problem description"
+          data-lenis-prevent
+        >
           <div className="compiler-pane-tabs" role="tablist" aria-label="Problem sections">
             <button
               type="button"
@@ -557,7 +695,7 @@ function CodingPracticeWorkspaceInner({ problem }: { problem: PracticeProblem })
             </button>
           </div>
 
-          <div className="compiler-problem-body">
+          <div className="compiler-problem-body" data-lenis-prevent>
             {leftTab === "description" && (
               <>
                 <div className="compiler-statement">
@@ -698,7 +836,36 @@ function CodingPracticeWorkspaceInner({ problem }: { problem: PracticeProblem })
           </div>
         </section>
 
-        <section className="panel compiler-editor-pane" aria-label="Code compiler">
+        <div
+          className={`compiler-resizer${isResizing ? " is-dragging" : ""}`}
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize question and compiler panes"
+          aria-valuemin={MIN_SPLIT}
+          aria-valuemax={MAX_SPLIT}
+          aria-valuenow={Math.round(splitPercent)}
+          tabIndex={0}
+          title="Drag to adjust width · Double-click to reset"
+          onPointerDown={handleResizerPointerDown}
+          onPointerMove={handleResizerPointerMove}
+          onPointerUp={handleResizerPointerUp}
+          onPointerCancel={handleResizerPointerUp}
+          onKeyDown={handleResizerKeyDown}
+          onDoubleClick={() => persistSplit(DEFAULT_SPLIT)}
+        >
+          <span className="compiler-resizer-grip" aria-hidden="true" />
+          {isResizing && (
+            <span className="compiler-resizer-badge" aria-hidden="true">
+              {Math.round(splitPercent)}% / {100 - Math.round(splitPercent)}%
+            </span>
+          )}
+        </div>
+
+        <section
+          className="panel compiler-editor-pane"
+          aria-label="Code compiler"
+          data-lenis-prevent
+        >
           <div className="compiler-toolbar">
             <label className="compiler-lang-select">
               <span className="sr-only">Programming language</span>
@@ -716,63 +883,150 @@ function CodingPracticeWorkspaceInner({ problem }: { problem: PracticeProblem })
               </select>
             </label>
 
-            <div className="compiler-toolbar-actions">
-              <div className="compiler-font-stepper" aria-label="Editor font size">
+            <div className="compiler-toolbar-actions" ref={toolbarMenusRef}>
+              <div className="compiler-menu-anchor">
                 <button
                   type="button"
-                  onClick={() => setFontSize((size) => Math.max(11, size - 1))}
-                  aria-label="Decrease font size"
+                  className={`btn compiler-icon-btn${openMenu === "font" ? " is-active" : ""}`}
+                  onClick={() => setOpenMenu((cur) => (cur === "font" ? null : "font"))}
+                  aria-expanded={openMenu === "font"}
+                  aria-haspopup="true"
+                  title={`Font: ${activeFont.label} · ${fontSize}px`}
                 >
-                  <Minus size={14} aria-hidden="true" />
+                  <Type size={14} aria-hidden="true" />
+                  <span>Font</span>
                 </button>
-                <span>{fontSize}px</span>
+                {openMenu === "font" && (
+                  <div className="compiler-popover" role="menu" aria-label="Editor font settings">
+                    <div className="compiler-popover-head">
+                      <span>Font size</span>
+                      <div className="compiler-font-stepper" aria-label="Editor font size">
+                        <button
+                          type="button"
+                          onClick={() => updateFontSize(fontSize - 1)}
+                          aria-label="Decrease font size"
+                        >
+                          <Minus size={13} aria-hidden="true" />
+                        </button>
+                        <span>{fontSize}px</span>
+                        <button
+                          type="button"
+                          onClick={() => updateFontSize(fontSize + 1)}
+                          aria-label="Increase font size"
+                        >
+                          <Plus size={13} aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                    <div className="compiler-popover-list">
+                      {EDITOR_FONTS.map((font) => (
+                        <button
+                          key={font.id}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={fontId === font.id}
+                          className={`compiler-popover-option${fontId === font.id ? " active" : ""}`}
+                          style={{ fontFamily: font.fontFamily }}
+                          onClick={() => updateFontId(font.id)}
+                        >
+                          <span>{font.label}</span>
+                          {fontId === font.id && <Check size={14} aria-hidden="true" />}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="compiler-menu-anchor">
                 <button
                   type="button"
-                  onClick={() => setFontSize((size) => Math.min(22, size + 1))}
-                  aria-label="Increase font size"
+                  className={`btn compiler-icon-btn${openMenu === "theme" ? " is-active" : ""}`}
+                  onClick={() => setOpenMenu((cur) => (cur === "theme" ? null : "theme"))}
+                  aria-expanded={openMenu === "theme"}
+                  aria-haspopup="true"
+                  title={`Theme: ${activeTheme.label}`}
                 >
-                  <Plus size={14} aria-hidden="true" />
+                  <Palette size={14} aria-hidden="true" />
+                  <span>Theme</span>
                 </button>
+                {openMenu === "theme" && (
+                  <div className="compiler-popover" role="menu" aria-label="Editor theme">
+                    <div className="compiler-popover-head">
+                      <span>Editor theme</span>
+                    </div>
+                    <div className="compiler-popover-list">
+                      {EDITOR_THEMES.map((theme) => (
+                        <button
+                          key={theme.id}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={editorTheme === theme.id}
+                          className={`compiler-popover-option${editorTheme === theme.id ? " active" : ""}`}
+                          onClick={() => {
+                            updateEditorTheme(theme.id);
+                            setOpenMenu(null);
+                          }}
+                        >
+                          <span className="compiler-theme-option-label">
+                            <span
+                              className="compiler-theme-swatch"
+                              style={{ background: theme.bg }}
+                              aria-hidden="true"
+                            />
+                            {theme.label}
+                          </span>
+                          {editorTheme === theme.id && <Check size={14} aria-hidden="true" />}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <button
                 type="button"
-                className="btn compiler-tool-btn"
+                className="btn compiler-icon-square"
                 onClick={() => void copyText("code", code)}
-                title="Copy code"
+                title={copiedId === "code" ? "Copied!" : "Copy code"}
+                aria-label="Copy code"
               >
                 {copiedId === "code" ? (
-                  <>
-                    <Check size={14} aria-hidden="true" /> Copied
-                  </>
+                  <Check size={14} aria-hidden="true" />
                 ) : (
-                  <>
-                    <Copy size={14} aria-hidden="true" /> Copy
-                  </>
+                  <Copy size={14} aria-hidden="true" />
                 )}
               </button>
 
               <button
                 type="button"
-                className="btn compiler-tool-btn"
+                className="btn compiler-icon-square"
                 onClick={handleReset}
                 title="Reset to starter code"
+                aria-label="Reset to starter code"
               >
-                <RotateCcw size={14} aria-hidden="true" /> Reset
+                <RotateCcw size={14} aria-hidden="true" />
               </button>
             </div>
           </div>
 
-          <div className="compiler-editor-frame">
+          <div
+            className="compiler-editor-frame"
+            style={{ background: activeTheme.bg }}
+            data-lenis-prevent
+          >
             <MonacoEditor
               height="100%"
               language={MONACO_LANG[language]}
               theme={editorTheme}
+              beforeMount={registerCustomMonacoThemes}
               value={code}
               onChange={(value) => handleCodeChange(value ?? "")}
               onMount={onEditorMount}
               options={{
                 fontSize,
+                fontFamily: activeFont.fontFamily,
+                fontLigatures: activeFont.ligatures,
                 minimap: { enabled: false },
                 automaticLayout: true,
                 scrollBeyondLastLine: false,
@@ -788,8 +1042,8 @@ function CodingPracticeWorkspaceInner({ problem }: { problem: PracticeProblem })
 
           <div className="compiler-runbar">
             <span className="compiler-shortcut-hint">
-              <kbd>Ctrl</kbd>+<kbd>Enter</kbd> sample · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+
-              <kbd>Enter</kbd> all tests
+              <kbd>Ctrl</kbd>+<kbd>Enter</kbd> run · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+
+              <kbd>Enter</kbd> submit
             </span>
             <div className="compiler-run-buttons">
               <button
@@ -799,7 +1053,7 @@ function CodingPracticeWorkspaceInner({ problem }: { problem: PracticeProblem })
                 onClick={() => void runTests(false)}
               >
                 <Play size={15} aria-hidden="true" />
-                {busyMode === "sample" ? "Running…" : "Run sample"}
+                {busyMode === "sample" ? "Running…" : "Run"}
               </button>
               <button
                 type="button"
@@ -807,8 +1061,8 @@ function CodingPracticeWorkspaceInner({ problem }: { problem: PracticeProblem })
                 disabled={busyMode !== null}
                 onClick={() => void runTests(true)}
               >
-                <Play size={15} aria-hidden="true" />
-                {busyMode === "all" ? "Running…" : "Run all tests"}
+                <Send size={14} aria-hidden="true" />
+                {busyMode === "all" ? "Submitting…" : "Submit"}
               </button>
             </div>
           </div>
@@ -846,7 +1100,7 @@ function CodingPracticeWorkspaceInner({ problem }: { problem: PracticeProblem })
             </div>
 
             {bottomTab === "cases" ? (
-              <div className="compiler-cases-panel">
+              <div className="compiler-cases-panel" data-lenis-prevent>
                 <div className="compiler-case-pills" role="tablist" aria-label="Select test case">
                   {testCases.map((tc, index) => {
                     const status = caseStatus(tc.name);
@@ -894,7 +1148,7 @@ function CodingPracticeWorkspaceInner({ problem }: { problem: PracticeProblem })
                 </div>
               </div>
             ) : (
-              <div className="compiler-output-panel" role="status" aria-live="polite">
+              <div className="compiler-output-panel" role="status" aria-live="polite" data-lenis-prevent>
                 {busyMode ? (
                   <p className="compiler-output-empty">Executing your code on Judge0…</p>
                 ) : error ? (
@@ -916,10 +1170,14 @@ function CodingPracticeWorkspaceInner({ problem }: { problem: PracticeProblem })
                       )}
                       <span>
                         {result.passed === result.total
-                          ? `Accepted! Passed all ${result.total} test ${
+                          ? lastRunAll
+                            ? `Accepted! Submitted & passed all ${result.total} test ${
+                                result.total === 1 ? "case" : "cases"
+                              }.`
+                            : "Sample passed! Click Submit to run all test cases."
+                          : `Passed ${result.passed} of ${result.total} test ${
                               result.total === 1 ? "case" : "cases"
-                            }.`
-                          : `Passed ${result.passed} of ${result.total} test cases. Check the output below.`}
+                            }. Check the output below.`}
                       </span>
                     </div>
 
@@ -977,8 +1235,8 @@ function CodingPracticeWorkspaceInner({ problem }: { problem: PracticeProblem })
                   </>
                 ) : (
                   <p className="compiler-output-empty">
-                    Run your code with <strong>Run sample</strong> or{" "}
-                    <strong>Run all tests</strong> to see results here.
+                    Click <strong>Run</strong> to test the sample case, or <strong>Submit</strong> to
+                    evaluate against all test cases.
                   </p>
                 )}
               </div>

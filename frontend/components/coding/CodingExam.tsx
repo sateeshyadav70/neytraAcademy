@@ -7,6 +7,17 @@ import { useRouter } from "next/navigation";
 import { Camera, CheckCircle2, CircleAlert, Clock3, Code2, Expand, Play, Send, ShieldAlert, TimerReset, WandSparkles } from "lucide-react";
 import { codingRequest, codingSend, CODING_LANGUAGE_LABELS, type CodingAttempt, type CodingLanguage, type ProctoringEvent, type RunResult, type SubmitResult } from "@/lib/coding-assessment";
 import { discardPreflightStream, takePreflightStream } from "@/lib/coding-proctoring";
+import {
+  EDITOR_FONTS,
+  EDITOR_THEMES,
+  ensureCodingFontsLoaded,
+  getEditorFont,
+  loadEditorPrefs,
+  registerCustomMonacoThemes,
+  saveEditorPrefs,
+  type EditorFontId,
+  type EditorThemeId,
+} from "@/lib/editor-preferences";
 
 const MonacoEditor = dynamic(() => import("@monaco-editor/react"), {
   ssr: false,
@@ -26,7 +37,13 @@ export function CodingExam({ assessmentId, attemptId }: { assessmentId: string; 
   const [language, setLanguage] = useState<CodingLanguage>("python");
   const [code, setCode] = useState("");
   const [stdin, setStdin] = useState("");
+  const [fontId, setFontId] = useState<EditorFontId>("jetbrains-mono");
   const [fontSize, setFontSize] = useState(14);
+  const [editorTheme, setEditorTheme] = useState<EditorThemeId>("vs-dark");
+  const [examSplit, setExamSplit] = useState(29);
+  const [examResizing, setExamResizing] = useState(false);
+  const monacoRef = useRef<typeof import("monaco-editor") | null>(null);
+  const examGridRef = useRef<HTMLDivElement>(null);
   const [cameraStream, setCameraStream] = useState<MediaStream>();
   const [cameraStatus, setCameraStatus] = useState("Connecting camera…");
   const [faceState, setFaceState] = useState<FaceState>("loading");
@@ -50,6 +67,17 @@ export function CodingExam({ assessmentId, attemptId }: { assessmentId: string; 
   const lastFaceEvent = useRef<FaceState>("loading");
   const latestActions = useRef<{ run: () => void; submit: () => void }>({ run: () => {}, submit: () => {} });
   const question = attempt?.questions[questionIndex];
+  const activeFont = getEditorFont(fontId);
+
+  useEffect(() => {
+    const prefs = loadEditorPrefs();
+    queueMicrotask(() => {
+      setFontId(prefs.fontId);
+      setFontSize(prefs.fontSize);
+      setEditorTheme(prefs.themeId);
+    });
+    ensureCodingFontsLoaded(() => monacoRef.current?.editor.remeasureFonts());
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -330,6 +358,8 @@ export function CodingExam({ assessmentId, attemptId }: { assessmentId: string; 
 
   function onEditorMount(instance: import("monaco-editor").editor.IStandaloneCodeEditor, monaco: typeof import("monaco-editor")) {
     editor.current = instance;
+    monacoRef.current = monaco;
+    ensureCodingFontsLoaded(() => monaco.editor.remeasureFonts());
     instance.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => latestActions.current.run());
     instance.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.Enter, () => latestActions.current.submit());
   }
@@ -385,8 +415,12 @@ export function CodingExam({ assessmentId, attemptId }: { assessmentId: string; 
         <button className="btn coding-finish-button" type="button" onClick={() => { if (window.confirm("Submit and finish this assessment? You cannot edit code after finishing.")) void finishAttempt(); }} disabled={finished || finishing}>{finished ? "Submitted" : finishing ? "Submitting…" : "Finish assessment"}</button>
       </div>
 
-      <div className="coding-exam-grid">
-        <aside className="coding-question-panel panel" aria-label="Coding question">
+      <div
+        ref={examGridRef}
+        className={`coding-exam-grid${examResizing ? " is-resizing" : ""}`}
+        style={{ "--exam-left-width": `${examSplit}%` } as React.CSSProperties}
+      >
+        <aside className="coding-question-panel panel" aria-label="Coding question" data-lenis-prevent>
           <div className="coding-question-nav">
             {attempt.questions.map((item, index) => <button type="button" className={index === questionIndex ? "is-current" : ""} key={item.id} aria-current={index === questionIndex ? "step" : undefined} onClick={() => setQuestionIndex(index)}>{index + 1}</button>)}
           </div>
@@ -402,16 +436,59 @@ export function CodingExam({ assessmentId, attemptId }: { assessmentId: string; 
           </div>
         </aside>
 
-        <section className="coding-editor-panel" aria-label="Code editor">
+        <div
+          className={`compiler-resizer exam-resizer${examResizing ? " is-dragging" : ""}`}
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize question and code editor"
+          aria-valuemin={20}
+          aria-valuemax={55}
+          aria-valuenow={Math.round(examSplit)}
+          tabIndex={0}
+          title="Drag to adjust width · Double-click to reset"
+          onPointerDown={(event) => {
+            if (event.button !== 0) return;
+            event.preventDefault();
+            event.currentTarget.setPointerCapture(event.pointerId);
+            setExamResizing(true);
+          }}
+          onPointerMove={(event) => {
+            if (!examResizing || !examGridRef.current) return;
+            const rect = examGridRef.current.getBoundingClientRect();
+            if (rect.width <= 0) return;
+            const pct = ((event.clientX - rect.left) / rect.width) * 100;
+            setExamSplit(Math.min(55, Math.max(20, pct)));
+          }}
+          onPointerUp={(event) => {
+            if (!examResizing) return;
+            if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+              event.currentTarget.releasePointerCapture(event.pointerId);
+            }
+            setExamResizing(false);
+          }}
+          onPointerCancel={() => setExamResizing(false)}
+          onDoubleClick={() => setExamSplit(29)}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowLeft") setExamSplit((v) => Math.max(20, v - 2));
+            if (event.key === "ArrowRight") setExamSplit((v) => Math.min(55, v + 2));
+          }}
+        >
+          <span className="compiler-resizer-grip" aria-hidden="true" />
+        </div>
+
+        <section className="coding-editor-panel" aria-label="Code editor" data-lenis-prevent>
           <div className="coding-editor-toolbar">
             <label>Language<select className="field" value={language} onChange={chooseLanguage}>{attempt.assessment.supportedLanguages.map((item) => <option key={item} value={item}>{CODING_LANGUAGE_LABELS[item]}</option>)}</select></label>
-            <label className="coding-font-control">Font <input type="range" min={12} max={20} value={fontSize} onChange={(event) => setFontSize(Number(event.target.value))} /><span>{fontSize}px</span></label>
+            <label>Font<select className="field" value={fontId} onChange={(event) => { const next = event.target.value as EditorFontId; setFontId(next); saveEditorPrefs({ fontId: next, fontSize, themeId: editorTheme, customThemeSelected: true }); window.setTimeout(() => monacoRef.current?.editor.remeasureFonts(), 120); }}>{EDITOR_FONTS.map((font) => <option key={font.id} value={font.id}>{font.label}</option>)}</select></label>
+            <label>Theme<select className="field" value={editorTheme} onChange={(event) => { const next = event.target.value as EditorThemeId; setEditorTheme(next); saveEditorPrefs({ fontId, fontSize, themeId: next, customThemeSelected: true }); }}>{EDITOR_THEMES.map((theme) => <option key={theme.id} value={theme.id}>{theme.label}</option>)}</select></label>
+            <label className="coding-font-control">Size <input type="range" min={12} max={20} value={fontSize} onChange={(event) => { const next = Number(event.target.value); setFontSize(next); saveEditorPrefs({ fontId, fontSize: next, themeId: editorTheme, customThemeSelected: true }); }} /><span>{fontSize}px</span></label>
             <button className="btn coding-format-button" type="button" onClick={() => void editor.current?.getAction("editor.action.formatDocument")?.run()}><WandSparkles size={15} /> Format</button>
           </div>
           <div className="coding-editor-wrap">
             <MonacoEditor
               height="100%"
-              theme="vs-dark"
+              theme={editorTheme}
+              beforeMount={registerCustomMonacoThemes}
               language={language === "csharp" ? "csharp" : language}
               value={code}
               onChange={(value) => setCode(value ?? "")}
@@ -419,6 +496,8 @@ export function CodingExam({ assessmentId, attemptId }: { assessmentId: string; 
               options={{
                 automaticLayout: true,
                 fontSize,
+                fontFamily: activeFont.fontFamily,
+                fontLigatures: activeFont.ligatures,
                 minimap: { enabled: false },
                 lineNumbers: "on",
                 scrollBeyondLastLine: false,
@@ -437,11 +516,11 @@ export function CodingExam({ assessmentId, attemptId }: { assessmentId: string; 
           <div className="coding-run-toolbar"><p><kbd>Ctrl</kbd> + <kbd>Enter</kbd> run · <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Enter</kbd> submit</p><div><button className="btn" type="button" disabled={running || submitting || finished} onClick={() => void runCode()}><Play size={16} /> {running ? "Running…" : "Run code"}</button><button className="btn primary" type="button" disabled={running || submitting || finished} onClick={() => void submitCode()}><Send size={16} /> {submitting ? "Submitting…" : "Submit solution"}</button></div></div>
           <section className="coding-console" aria-label="Execution console">
             <div className="coding-console-tabs"><button type="button" className={consoleTab === "output" ? "active" : ""} onClick={() => setConsoleTab("output")}>Output</button><button type="button" className={consoleTab === "errors" ? "active" : ""} onClick={() => setConsoleTab("errors")}>Errors</button><button type="button" className={consoleTab === "submission" ? "active" : ""} onClick={() => setConsoleTab("submission")}>Submission</button></div>
-            <pre className="coding-console-output" role="status">{consoleText}</pre>
+            <pre className="coding-console-output" role="status" data-lenis-prevent>{consoleText}</pre>
           </section>
         </section>
 
-        <aside className="coding-proctor-panel panel" aria-label="Proctoring status">
+        <aside className="coding-proctor-panel panel" aria-label="Proctoring status" data-lenis-prevent>
           <div className="coding-proctor-heading"><div><ShieldAlert size={18} /><h2>Proctoring</h2></div><span className="coding-proctor-live"><i /> Live</span></div>
           <div className="coding-camera-preview">
             <video ref={video} autoPlay muted playsInline />

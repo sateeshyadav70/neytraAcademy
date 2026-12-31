@@ -2,6 +2,7 @@ import { APP_NAME } from "@/lib/constants";
 import { getAppOrigin } from "@/config/env";
 import type { Metadata } from "next";
 import { GeistSans as geist } from "geist/font/sans";
+import { GeistMono } from "geist/font/mono";
 import { Footer } from "@/components/layout/Footer";
 import { Navbar } from "@/components/layout/Navbar";
 import { SmoothScrollProvider } from "@/components/layout/SmoothScrollProvider";
@@ -16,7 +17,7 @@ export const metadata: Metadata = {
 };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={geist.className} data-theme="dark">
+    <html lang="en" className={`${geist.className} ${GeistMono.variable}`} data-theme="dark">
       <body id="top">
         <a href="#main" className="skip">
           Skip to content
